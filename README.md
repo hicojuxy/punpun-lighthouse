@@ -1,0 +1,78 @@
+# 胖胖点灯
+
+[![灯塔重新亮起来的夜晚](docs/ending.jpg)](https://hicojuxy.github.io/punpun-lighthouse/)
+
+**[打开就能玩 →](https://hicojuxy.github.io/punpun-lighthouse/)**
+
+一款在浏览器里玩的 3D 冒险游戏。昨晚一阵大风，灯塔灭了。你扮演胖胖猫，走遍五座岛，找回五罐月光罐头，赶在天黑前把灯点亮。
+
+## 体重就是能力
+
+| | 怎么变 | 擅长 |
+| :-- | :-- | :-- |
+| **苗条** | 用一次猫砂盆 | 跳得最高，走路轻，海鸥听不见 |
+| **圆润** | 吃一份冻干 | 介于两者之间 |
+| **巨胖** | 再吃一份 | 大风吹不动，压得下石板，坐得碎木桶，弹得更高，还能漂在海上 |
+
+每座岛都要想清楚：这回该胖还是该瘦？
+
+| 爬上屋顶 | 用猫砂盆变瘦 |
+| :-- | :-- |
+| ![胖胖站在红屋顶上](docs/roof.jpg) | ![巨胖的胖胖挤在猫砂盆里](docs/litter.jpg) |
+
+岛上还有老獭、螃蟹裁缝、芦花鸡、青蛙卫兵和书虫，62 条小鱼干，三只走丢的小鸡，三顶帽子，以及两座只有漂过去才到得了的小岛。每找到一罐，天色就晚一点。
+
+## 操作
+
+| | 键盘和鼠标 | 触屏 |
+| :-- | :-- | :-- |
+| 走 | WASD 或方向键 | 左侧摇杆 |
+| 跳 | 空格，按久一点跳得高 | 跳 |
+| 挥爪，空中变成坐下去 | J 或点鼠标 | 爪 |
+| 喵、说话、用东西 | E | 喵 |
+| 转视角 | 拖动 | 拖动画面 |
+
+## 接上后端之后
+
+![两只胖胖在岛上相遇](docs/together.jpg)
+
+- **同岛的猫**：能实时看到别的玩家，也听得见他们喵。
+- **和影子赛跑**：排行榜存的是整条路线，可以和任何一名的影子同场赛跑。服务器会沿路线核对速度、路径和拿罐头的位置，对不上就不收。
+- **爪印留言**：用词表拼一句话留在脚下，别人路过能看到、能点赞。
+- **胖胖护照**：用 12 位护照号换设备接着玩。
+
+GitHub Pages 只能放静态文件，所以上面的在线版是单机的：剧情、存档、和自己的影子赛跑都在，联网功能需要自己运行后端。
+
+## 运行
+
+需要 Node.js 22.13 以上，不用安装依赖，也不用构建。
+
+```sh
+npm start        # http://127.0.0.1:8788
+npm test
+```
+
+可用环境变量 `PORT`、`HOST`、`DB_FILE`；放在反向代理后面时设 `TRUST_PROXY=1`。也可以部署到 Cloudflare Workers，数据存在 Durable Object 里：
+
+```sh
+npx wrangler deploy
+```
+
+## 代码
+
+| 位置 | 内容 |
+| :-- | :-- |
+| `public/js/level.js` | 地形、碰撞体、道具位置，浏览器、服务器和测试共用 |
+| `public/js/physics.js` | 胖胖的身体：跑、跳、坐、弹、漂、被风吹 |
+| `public/js/world.js`、`cat.js` | 用代码搭出来的全部模型、海面和天色 |
+| `public/js/audio.js` | 现场合成的音乐和音效 |
+| `server/harbor.js` | 排行榜、留言、存档、多人同步，Node 和 Cloudflare 共用 |
+| `server/ws.js` | 手写的 WebSocket 服务端 |
+
+测试里有一只机器猫，会按真实物理走完四座岛的机关，也会确认体重不对时确实过不去。
+
+造型沿用[胖胖群岛](https://punpunmaau.com/islands/)。三维渲染用 [three.js](https://threejs.org)（MIT 许可，见 `public/vendor/three-LICENSE.txt`）。
+
+---
+
+**Punpun Lights the Lighthouse** is a browser 3D adventure. Play a grumpy, chubby cat who gets heavier by eating and lighter by visiting the litter box, and use the right weight to solve each island. The game is in Chinese.

@@ -1,0 +1,8 @@
+{
+  "name": "punpun-lighthouse",
+  "main": "server/cloudflare.js",
+  "compatibility_date": "2026-10-01",
+  "assets": { "directory": "./public" },
+  "durable_objects": { "bindings": [{ "name": "HARBOR", "class_name": "HarborObject" }] },
+  "migrations": [{ "tag": "v1", "new_sqlite_classes": ["HarborObject"] }]
+}

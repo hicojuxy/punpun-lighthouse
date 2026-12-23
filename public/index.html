@@ -1,0 +1,44 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; img-src 'self' data: blob:; connect-src 'self' https: wss: ws:">
+<!-- 前后端分开部署时，把后端地址写在这里 -->
+<meta name="api" content="">
+<title>胖胖点灯</title>
+<meta name="description" content="灯塔灭了。扮演胖胖猫走遍五座岛，找回五罐月光罐头。吃胖了力气大，瘦下来跳得高。">
+<link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'><path d='M4 4l7 6h10l7-6v16q-3 9-12 9T4 20z' fill='%23e0a064'/><path d='M9 15l5 2M23 15l-5 2' stroke='%2324394c' stroke-width='2.4'/><circle cx='11.500' cy='19' r='2' fill='%2324394c'/><circle cx='20.500' cy='19' r='2' fill='%2324394c'/><path d='M14 23h4l-2 2z' fill='%23f45939'/></svg>">
+<link rel="stylesheet" href="style.css">
+<script type="module" src="js/main.js"></script>
+</head>
+<body>
+<canvas id="view" aria-label="胖胖点灯，三维冒险游戏"></canvas>
+<div id="tags"></div>
+
+<section id="title" class="screen">
+  <h1>胖胖点灯</h1>
+  <p>灯塔灭了，夜里的船回不了家。<br>胖胖得找回五罐月光罐头。</p>
+  <div class="row"><button id="begin" class="main">出门</button><button id="resume" class="main" hidden>接着走</button></div>
+  <div class="row small"><button id="titleRanks">最快的猫</button><button id="titlePass">用护照继续</button></div>
+  <p class="keys" id="keys"><b>WASD</b> 走　<b>空格</b> 跳　<b>J</b> 挥爪，空中按是坐下去　<b>E</b> 喵、说话　<b>拖动鼠标</b> 转视角</p>
+</section>
+
+<div id="hud" hidden>
+  <div id="stamps" role="img"></div>
+  <div id="fish"></div>
+  <div id="goal"></div>
+  <div class="corner"><span id="online"></span><button id="mapBtn">地图 <kbd>M</kbd></button><button id="pauseBtn">暂停 <kbd>Esc</kbd></button></div>
+  <div id="scale" role="img"><svg viewBox="0 0 120 84" aria-hidden="true"><path class="ear" d="M34 30l4-20 14 11zM86 30l-4-20-14 11z"/><ellipse id="belly" cx="60" cy="58" rx="24" ry="22"/><circle class="face" cx="60" cy="34" r="22"/><path class="brow" d="M46 28l9 4M74 28l-9 4"/><circle class="eye" cx="51" cy="36" r="2.600"/><circle class="eye" cx="69" cy="36" r="2.600"/><path class="nose" d="M57 41h6l-3 3z"/></svg><b id="scaleName"></b><span id="scaleNote"></span></div>
+  <div id="hint" role="status"></div>
+</div>
+<div id="talk" hidden role="dialog" aria-live="polite"><b id="who"></b><p id="words"></p><span id="next">继续</span></div>
+<div id="pad" hidden><div id="stick"><i></i></div><button data-key="act">爪</button><button data-key="use">喵</button><button data-key="jump">跳</button></div>
+
+<dialog id="pause"><h2>歇一会儿</h2><div class="stack">
+  <button class="main" data-do="close">接着玩</button><button data-do="paw">留个爪印</button><button data-do="hats">换帽子</button><button data-do="ranks">最快的猫</button><button data-do="pass">胖胖护照</button><button data-do="sound">关掉声音</button><button data-do="restart">从头再来</button></div></dialog>
+<dialog id="sheet"><h2 id="sheetTitle"></h2><div id="sheetBody"></div><button data-close>关上</button></dialog>
+<dialog id="chart"><h2>群岛地图</h2><canvas id="chartView" width="900" height="900"></canvas><button data-close>收起来</button></dialog>
+<section id="ending" class="screen" hidden><h1>灯亮了</h1><p id="endText"></p><form id="record"><label for="endName">给这条航线署个名</label><div class="row"><input id="endName" maxlength="8" autocomplete="off" required><button class="main">寄出成绩</button></div></form><p id="endNote" role="status"></p><div class="row small"><button id="endRanks">最快的猫</button><button id="endStay">留下来逛逛</button><button id="endAgain">再跑一次</button></div></section>
+</body>
+</html>
