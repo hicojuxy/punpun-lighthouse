@@ -3,6 +3,9 @@ import * as L from './level.js';
 import * as K from './cast.js';
 import * as N from './nature.js';
 import { Post } from './post.js';
+import { light, prepare } from './trace.js';
+import { brush } from './build.js';
+import { settle } from './quality.js';
 
 const TAU = Math.PI * 2, S2 = [-1, 1];
 const lamp = paint({ color: 0xffe08a, emissive: 0xffa83a, emissiveIntensity: 0.1 });
@@ -22,13 +25,13 @@ const SKIES = [
 
 export class World {
   constructor(canvas) {
-    const r = (this.renderer = new T.WebGLRenderer({ canvas, antialias: false, powerPreference: 'high-performance' })); r.shadowMap.enabled = true; r.shadowMap.type = T.PCFShadowMap; r.info.autoReset = false;
-    this.scene = new T.Scene(); this.camera = new T.PerspectiveCamera(50, 1, 0.1, 420); this.scene.fog = new T.Fog(0xffffff, 55, 250); this.post = new Post(r, N.low);
-    this.sun = new T.DirectionalLight(0xffffff, 2); this.sun.castShadow = true; this.sun.shadow.mapSize.set(N.low ? 1024 : 2048, N.low ? 1024 : 2048); Object.assign(this.sun.shadow.camera, { left: -27, right: 27, top: 27, bottom: -27, near: 1, far: 140 }); this.sun.shadow.normalBias = 0.05; this.sun.shadow.bias = -0.0005; this.sun.shadow.radius = 2.2;
+    const r = (this.renderer = new T.WebGLRenderer({ canvas, antialias: false, depth: false, stencil: false, powerPreference: 'high-performance' })); r.shadowMap.enabled = true; r.shadowMap.type = T.PCFShadowMap; r.info.autoReset = false;
+    this.scene = new T.Scene(); this.camera = new T.PerspectiveCamera(50, 1, 0.1, 420); this.scene.fog = new T.Fog(0xffffff, 55, 250); this.post = new Post(r); this.q = settle({}, N.low ? 'low' : 'mid');
+    this.sun = new T.DirectionalLight(0xffffff, 2); this.sun.castShadow = true; this.sun.shadow.mapSize.set(1024, 1024); Object.assign(this.sun.shadow.camera, { left: -27, right: 27, top: 27, bottom: -27, near: 1, far: 140 }); this.sun.shadow.normalBias = 0.05; this.sun.shadow.bias = -0.0005; this.sun.shadow.radius = 2.2;
     this.amb = new T.HemisphereLight(0xffffff, 0xffe7d6, 2); this.scene.add(this.sun, this.sun.target, this.amb);
     this.live = []; this.puffs = []; this.iris = 3;
-    this.air = N.sky(this.scene); const land = N.bake(); N.terrain(this.scene, land.tex); this.sea = N.water(this.scene); N.horizon(this.scene); this.motes = N.motes(this.scene);
-    const still = group(this.scene), wood = group(this.scene); N.trees(this.scene, still, wood); N.grass(this.scene, land); N.flowers(this.scene, land); batch(wood, leafy, L.ISLANDS);
+    this.air = N.sky(this.scene); const land = (this.land = N.bake()); N.terrain(this.scene, land.tex); this.sea = N.water(this.scene); N.horizon(this.scene); this.motes = N.motes(this.scene);
+    const still = group(this.scene), wood = group(this.scene); N.trees(this.scene, still, wood); N.flowers(this.scene, land); batch(wood, leafy, L.ISLANDS);
     this.shore(still); this.bridges(still); this.dock(still); this.home(still); this.lighthouse(still); this.castle(still); this.mill(still); this.books(still); this.bay(still); this.items(still); batch(still, skin, L.ISLANDS); this.birds();
     this.setTime(0, true);
   }
@@ -157,21 +160,36 @@ export class World {
   puff(x, y, z, n = 6, c = 0xfff4dc, power = 2, size = 0.22) {
     const star = c === 0xffd35a; for (let i = 0; i < n; i++) { const a = (i / n) * TAU + Math.random(); let m; if (star) { m = new T.Sprite(sparkMat); m.position.set(x, y + 0.1, z); this.scene.add(m); } else { m = ball(this.scene, c, x, y + 0.1, z, size); m.castShadow = false; } this.puffs.push({ m, life: 1, size: star ? size * 3 : size, v: [Math.cos(a) * power * (0.6 + Math.random() * 0.5), power * (0.4 + Math.random() * 0.7), Math.sin(a) * power * (0.6 + Math.random() * 0.5)] }); }
   }
-  resize() { const w = Math.max(1, innerWidth), h = Math.max(1, innerHeight), r = this.renderer; const dpr = Math.min(devicePixelRatio, N.low ? 1.6 : 1.75) * (this.scale ??= 1), px = Math.min(1, Math.sqrt(5.2e6 / (w * h * dpr * dpr))) * dpr, soft = w * h * px * px < 2.4e6 ? (N.low ? 2 : 4) : 0; if (this.post.main.samples !== soft) { this.post.main.dispose(); this.post.main.samples = soft; } r.setPixelRatio(px); r.setSize(w, h, false); this.post.size(r.domElement.width, r.domElement.height); this.camera.aspect = w / h; this.camera.fov = w < h ? 62 : 50; this.camera.updateProjectionMatrix(); }
+  // 换画质：分辨率、阴影、草和绒毛当场重做；光追场景第一次用到时在后台搭好再接上
+  quality(q) {
+    const was = this.lawn, sh = this.sun.shadow; if (!was || this.q.grass !== q.grass) { was?.removeFromParent(); was?.traverse((o) => { if (o.isInstancedMesh) { o.dispose(); o.geometry.dispose(); o.material.dispose(); } }); this.lawn = N.grass(this.scene, this.land, q.grass, q.reach); }
+    this.q = q; const size = Math.min(q.shadow, this.renderer.capabilities.maxTextureSize); if (sh.mapSize.x !== size) { sh.mapSize.set(size, size); sh.map?.dispose(); sh.map = null; } this.frameSun(q.range); brush(q.fur); this.scale = 1; this.wait = 0; this.stay = this.raised = false; this.post.set(q); this.resize(); const w = this.sea; w.uniforms.adv.value = q.water ? 1 : 0; const ray = q.ao === 2 || q.water === 2;
+    const hook = (on) => { this.post.traced = on; const want = on && this.q.water === 2; if (Boolean(w.defines.RAY) !== want) { if (want) w.defines.RAY = 1; else delete w.defines.RAY; w.needsUpdate = true; } }; if (!ray) { hook(false); return Promise.resolve(); }
+    return prepare(this.scene, this.land.color).then(() => { if (this.q === q) { hook(true); this.post.keep = 0; } }, (e) => { if (this.q === q) hook(false); throw e; });
+  }
+  frameSun(k) { Object.assign(this.sun.shadow.camera, { left: -k, right: k, top: k, bottom: -k, near: 1, far: 140 }); this.sun.shadow.camera.updateProjectionMatrix(); }
+  resize() {
+    const w = Math.max(1, innerWidth), h = Math.max(1, innerHeight), r = this.renderer, top = Math.min(r.capabilities.maxTextureSize, 8192), size = this.q.size; let k = size === 'auto' ? Math.min(devicePixelRatio, 1.75) * this.q.dense * this.scale : size === 'native' ? devicePixelRatio : Number(size) / Math.min(w, h); if (size === 'auto') k = Math.min(k, Math.sqrt(5.2e6 / (w * h))); k = Math.min(k, top / Math.max(w, h));
+    r.setPixelRatio(k); r.setSize(w, h, false); this.post.size(r.domElement.width, r.domElement.height); this.camera.aspect = w / h; this.camera.fov = w < h ? 62 : 50; this.camera.updateProjectionMatrix();
+  }
   shade(focus) { // 按时刻配好整张画的光和颜色
     const k = Math.min(5, Math.floor(this.clock)), u = Math.min(1, this.clock - k), a = SKIES[k], b = SKIES[k + 1], col = (n, to) => (to ?? new T.Color()).set(a[n]).lerp(tmp.set(b[n]), u), num = (q) => a[q] + (b[q] - a[q]) * u, night = Math.max(0, this.clock - 4) / 2, A = this.air, w = this.sea.uniforms;
     col('top', A.u.top.value); col('mid', A.u.mid.value); col('low', A.u.low.value); col('sun', A.u.sunc.value); A.u.night.value = night; col('lit', A.cu.lit.value); col('dim', A.cu.dim.value); col('low', A.cu.haze.value);
     col('low', this.scene.fog.color).lerp(col('mid'), 0.35); col('sun', this.sun.color); this.sun.intensity = num('power'); this.amb.intensity = num('amb'); col('air', this.amb.color); col('shade', this.amb.groundColor); col('air', shared.rim.value).lerp(tmp.set(0xffffff), 0.3);
-    col('sea', w.sea.value); col('deep', w.deep.value); w.fogc.value.copy(this.scene.fog.color); col('sun', w.sunc.value); const el = num('h'); this.sun.target.position.copy(focus); this.sun.position.set(focus.x - 34, focus.y + 62 * el + 8, focus.z + 26); w.sund.value.set(-34, 62 * el + 8, 26).normalize(); A.u.sund.value.copy(w.sund.value); if (this.clock < 5) { A.u.sund.value.set(-34, 16 + 40 * el, -30).normalize(); w.sund.value.copy(A.u.sund.value); } else A.u.sund.value.set(-20, 14, -26).normalize(), w.sund.value.copy(A.u.sund.value);
+    col('sea', w.sea.value); col('deep', w.deep.value); w.fogc.value.copy(this.scene.fog.color); col('top', w.top.value); col('mid', w.mid.value); light.sunL.value.copy(this.sun.color).multiplyScalar(this.sun.intensity / Math.PI); light.airL.value.copy(this.amb.color).multiplyScalar(this.amb.intensity / Math.PI); light.gndL.value.copy(this.amb.groundColor).multiplyScalar(this.amb.intensity / Math.PI); col('sun', w.sunc.value); const el = num('h'); this.sun.target.position.copy(focus); this.sun.position.set(focus.x - 34, focus.y + 62 * el + 8, focus.z + 26); light.sunD.value.set(-34, 62 * el + 8, 26).normalize(); w.sund.value.set(-34, 62 * el + 8, 26).normalize(); A.u.sund.value.copy(w.sund.value); if (this.clock < 5) { A.u.sund.value.set(-34, 16 + 40 * el, -30).normalize(); w.sund.value.copy(A.u.sund.value); } else A.u.sund.value.set(-20, 14, -26).normalize(), w.sund.value.copy(A.u.sund.value);
     const dusk = Math.max(0, this.clock - 2.3) / 3.7; glass.emissiveIntensity = dusk * 1.5; lantern.emissiveIntensity = 0.15 + dusk * 1.5; col('lit', smokeMat.color); this.motes.uniforms.night.value = Math.min(1, Math.max(0, this.clock - 3.6) / 1.4); this.post.mix.uniforms.night.value = night;
   }
   render(t, dt, focus, peek) {
-    if (dt > 0 && dt < 0.1 && !document.hidden) { this.pace = (this.pace ?? 0.016) * 0.96 + dt * 0.04; if ((this.wait = (this.wait ?? 0) + dt) > 3 && this.pace > 0.024 && this.scale > 0.55) { if (this.raised) this.stay = true; this.scale *= 0.84; this.wait = 0; this.resize(); } else if (this.wait > 8 && this.pace < 0.0185 && this.scale < 1 && !this.stay) { this.scale = Math.min(1, this.scale / 0.84); this.raised = true; this.wait = 0; this.resize(); } } // 跑不动就降一档分辨率
+    if (dt > 0 && dt < 0.1 && !document.hidden && this.q.size === 'auto') { this.pace = (this.pace ?? 0.016) * 0.96 + dt * 0.04; if ((this.wait = (this.wait ?? 0) + dt) > 3 && this.pace > 0.024 && this.scale > 0.55) { if (this.raised) this.stay = true; this.scale *= 0.84; this.wait = 0; this.resize(); } else if (this.wait > 8 && this.pace < 0.0185 && this.scale < 1 && !this.stay) { this.scale = Math.min(1, this.scale / 0.84); this.raised = true; this.wait = 0; this.resize(); } } // 跑不动就降一档分辨率
     f3.set(focus.x, focus.y, focus.z); shared.veil.value = peek ? this.camera.position.distanceTo(f3) : 0; shared.time.value = t; shared.cat.value.copy(f3); K.rayMat.uniforms.time.value = t; this.clock += (this.goal - this.clock) * Math.min(1, dt * 0.6); this.shade(f3);
     this.air.dome.position.copy(this.camera.position); this.air.clouds.position.set(this.camera.position.x * 0.6, 0, this.camera.position.z * 0.6); this.air.clouds.rotation.y = t * 0.0025; for (const f of this.live) f(t, dt);
     for (const p of this.puffs) { p.life -= dt * (p.slow ?? 1.9); if (!p.grow) p.v[1] -= 5 * dt; p.m.position.x += p.v[0] * dt; p.m.position.y += p.v[1] * dt; p.m.position.z += p.v[2] * dt; p.m.scale.setScalar(Math.max(0.001, p.grow ? p.size * Math.sin(Math.min(1, p.life) * Math.PI) ** 0.7 : p.size * p.life)); if (p.life <= 0) p.m.removeFromParent(); } this.puffs = this.puffs.filter((p) => p.life > 0);
     this.post.mix.uniforms.iris.value = this.iris; if (peek) { f3.y += 1; f3.project(this.camera); this.post.mix.uniforms.eye.value.set(f3.x / 2 + 0.5, f3.y / 2 + 0.5); } else this.post.mix.uniforms.eye.value.set(0.5, 0.5);
-    this.renderer.info.reset(); this.post.render(this.scene, this.camera);
+    this.renderer.info.reset(); const P = this.post; if (P.deep) { // 透明的特效单独一层，画在水面之后
+      this.scene.traverse((o) => { const m = o.material; if (m?.transparent && m !== this.sea && o.renderOrder > -2 && !o.isInstancedMesh) o.layers.set(2); }); const w = this.sea.uniforms; this.camera.updateMatrixWorld(); w.scol.value = P.main.texture; w.sdep.value = P.main.depthTexture; w.vp.value.multiplyMatrices(this.camera.projectionMatrix, this.camera.matrixWorldInverse); w.ivp.value.copy(w.vp.value).invert(); w.res.value.set(P.w, P.h); w.frame.value = P.frame % 64;
+      P.join.uniforms.tint.value.copy(this.amb.groundColor).lerp(this.amb.color, 0.5).multiplyScalar(0.3); P.beams.uniforms.look.value.copy(w.sund.value); P.beams.uniforms.haze.value = 0.0012 + 0.0062 * Math.min(1, Math.max(0, this.clock - 1) / 2.5); }
+    else { const w = this.sea.uniforms; w.scol.value = w.sdep.value = null; }
+    P.render(this.scene, this.camera, this.sun);
   }
   light(k) { lamp.emissiveIntensity = 0.1 + k * 2.6; this.beamMat.uniforms.k.value = k * 0.6; this.beam.visible = k > 0; this.glow.intensity = k * 62; this.halo.material.opacity = k * 0.75; }
 
@@ -185,8 +203,8 @@ export class World {
     const b = new Uint8Array(w * h * 4); r.readRenderTargetPixels(t2, 0, 0, w, h, b); const c = document.createElement('canvas'); c.width = w; c.height = h; const k = c.getContext('2d'), img = k.createImageData(w, h); for (let y = 0; y < h; y++) img.data.set(b.subarray((h - 1 - y) * w * 4, (h - y) * w * 4), y * w * 4); k.putImageData(img, 0, 0); r.setRenderTarget(null); r.setClearColor(oc, old); t.dispose(); t2.dispose(); return c;
   }
   map(size) { // 正上方俯拍整片群岛
-    const c = new T.OrthographicCamera(-L.HALF, L.HALF, L.HALF, -L.HALF, 1, 200), hide = [...this.fish, ...this.treats, ...Object.values(this.cans), this.gull, this.air.dome, this.air.clouds, this.motes && null].filter(Boolean), was = hide.map((o) => o.visible), fog = this.scene.fog, clock = this.clock; c.position.set(0, 110, 0); c.up.set(0, 0, -1); c.lookAt(0, 0, 0); hide.forEach((o) => { o.visible = false; }); this.clock = 0; this.shade(new T.Vector3()); this.scene.fog = null; this.sea.uniforms.far.value = 0; shared.veil.value = 0; const sc = this.sun.shadow.camera; Object.assign(sc, { left: -90, right: 90, top: 90, bottom: -90, far: 220 }); sc.updateProjectionMatrix(); this.sun.position.multiplyScalar(1.6);
-    const out = this.shoot(this.scene, c, size, size); this.scene.fog = fog; this.clock = clock; this.sea.uniforms.far.value = 1; Object.assign(sc, { left: -27, right: 27, top: 27, bottom: -27, far: 140 }); sc.updateProjectionMatrix(); hide.forEach((o, i) => { o.visible = was[i]; }); return out;
+    const c = new T.OrthographicCamera(-L.HALF, L.HALF, L.HALF, -L.HALF, 1, 200), adv = this.sea.uniforms.adv, was0 = adv.value, hide = [...this.fish, ...this.treats, ...Object.values(this.cans), this.gull, this.air.dome, this.air.clouds, this.motes && null].filter(Boolean), was = hide.map((o) => o.visible), fog = this.scene.fog, clock = this.clock; c.layers.enableAll(); adv.value = 0; c.position.set(0, 110, 0); c.up.set(0, 0, -1); c.lookAt(0, 0, 0); hide.forEach((o) => { o.visible = false; }); this.clock = 0; this.shade(new T.Vector3()); this.scene.fog = null; this.sea.uniforms.far.value = 0; shared.veil.value = 0; const sc = this.sun.shadow.camera; Object.assign(sc, { left: -90, right: 90, top: 90, bottom: -90, far: 220 }); sc.updateProjectionMatrix(); this.sun.position.multiplyScalar(1.6);
+    const out = this.shoot(this.scene, c, size, size); this.scene.fog = fog; this.clock = clock; this.sea.uniforms.far.value = 1; adv.value = was0; this.frameSun(this.q.range); hide.forEach((o, i) => { o.visible = was[i]; }); return out;
   }
 }
 const smokeMat = new T.MeshBasicMaterial({ color: 0xffffff, transparent: true, opacity: 0.55, depthWrite: false }), tmp = new T.Color(), f3 = new T.Vector3(), sparkMat = new T.SpriteMaterial({ map: K.dot, color: 0xffc23a, transparent: true, depthWrite: false, blending: T.AdditiveBlending });

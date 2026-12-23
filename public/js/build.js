@@ -5,7 +5,7 @@ export const C = { ink: 0x2c2440, white: 0xfff8ec, cream: 0xffecc4, plaster: 0xf
 
 // ---- 材质 ----
 // 亮面和暗面之间有一道柔和的分界，边缘带一圈天光。所有材质共用这几个量，由 world 每帧更新
-export const shared = { rim: { value: new T.Color(0xbfe6ff) }, time: { value: 0 }, veil: { value: 0 }, cat: { value: new T.Vector3() } };
+export const shared = { layers: { value: 12 }, rim: { value: new T.Color(0xbfe6ff) }, time: { value: 0 }, veil: { value: 0 }, cat: { value: new T.Vector3() } };
 const RAMP = `uniform vec3 rim;
 vec3 getGradientIrradiance(vec3 normal, vec3 lightDirection){
   float d = dot(normal, lightDirection);
@@ -36,15 +36,16 @@ export function mat(c) { if (c.isMaterial) return c; if (!mats.has(c)) mats.set(
 const geo = (k, fn) => { if (!geos.has(k)) geos.set(k, fn()); return geos.get(k); };
 
 // 短毛：同一个表面往外叠十来层，越往外毛尖越细。每个顶点的 fur 决定毛长，眼鼻周围最短
-const coats = new Map();
-export function coat(m, layers) {
-  if (!coats.has(layers)) coats.set(layers, paint({ vertexColors: true }, { rim: 0.8, tweak: (s) => {
-    s.vertexShader = s.vertexShader.replace('void main() {', 'attribute float fur; varying float vh; varying vec3 vp;\nvoid main() {').replace('#include <begin_vertex>', `vh = (float(gl_InstanceID) + 1.) / ${layers}.; vp = position; vec3 transformed = position + (normal + vec3(0., -.45, -.35) * vh) * fur * .036 * vh;`);
+const coats = new Map(), furs = [];
+export function brush(n) { shared.layers.value = n; for (const k of furs) k.count = n; }
+export function coat(m) {
+  const layers = 22; if (!coats.has(layers)) coats.set(layers, paint({ vertexColors: true }, { rim: 0.8, tweak: (s) => {
+    s.vertexShader = s.vertexShader.replace('void main() {', 'attribute float fur; uniform float layers; varying float vh; varying vec3 vp;\nvoid main() {').replace('#include <begin_vertex>', `vh = (float(gl_InstanceID) + 1.) / layers; vp = position; vec3 transformed = position + (normal + vec3(0., -.45, -.35) * vh) * fur * .036 * vh;`);
     s.fragmentShader = s.fragmentShader.replace('void main() {', `varying float vh; varying vec3 vp;
     vec3 h3(vec3 p){ return fract(sin(vec3(dot(p, vec3(127.1, 311.7, 74.7)), dot(p, vec3(269.5, 183.3, 246.1)), dot(p, vec3(113.5, 271.9, 124.6)))) * 43758.5); }
     void main() { vec3 q = vp * 62., i = floor(q), r = h3(i); if (vh > .35 + r.x * .65 || length(fract(q) - .5 - (r - .5) * .3) > .66 - .42 * vh) discard;`).replace('#include <color_fragment>', '#include <color_fragment>\n diffuseColor.rgb *= mix(.86, 1.07, vh) * (.95 + .1 * r.y);');
   } }));
-  const k = new T.InstancedMesh(m.geometry, coats.get(layers), layers); k.userData.noInk = true; k.receiveShadow = true; k.castShadow = false; k.frustumCulled = false; m.add(k); return k;
+  const k = new T.InstancedMesh(m.geometry, coats.get(layers), layers); k.userData.noInk = true; k.receiveShadow = true; k.castShadow = false; k.frustumCulled = false; k.count = shared.layers.value; furs.push(k); m.add(k); return k;
 }
 
 // 角色外面的一圈描线：把背面沿法线撑开
@@ -127,7 +128,7 @@ export function batch(root, material = skin, zones = [{ x: 0, z: 0 }]) {
     }
     for (const o of list) o.removeFromParent();
     const g = new T.BufferGeometry(); g.setAttribute('position', new T.BufferAttribute(P, 3)); g.setAttribute('normal', new T.BufferAttribute(N, 3)); g.setAttribute('color', new T.BufferAttribute(K, 3)); g.setIndex(new T.BufferAttribute(I, 1));
-    const m = new T.Mesh(g, material); m.castShadow = m.receiveShadow = true; root.add(m);
+    const m = new T.Mesh(g, material); m.userData.trace = zones.length > 1; m.castShadow = m.receiveShadow = true; root.add(m);
   }
   return root;
 }

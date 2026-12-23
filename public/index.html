@@ -24,6 +24,7 @@
   <symbol id="i-cup" viewBox="0 0 24 24"><path d="M7 4h10v6a5 5 0 0 1-10 0zM7 6H3.500c0 3.500 1.500 5 3.800 5M17 6h3.500c0 3.500-1.500 5-3.800 5M12 15v4M8 20h8"/></symbol>
   <symbol id="i-pass" viewBox="0 0 24 24"><rect x="4.500" y="3" width="15" height="18" rx="2"/><circle cx="12" cy="10" r="3.500"/><path d="M8.500 17.500h7"/></symbol>
   <symbol id="i-sound" viewBox="0 0 24 24"><path d="M4 9.500v5h3.500L12 18.500v-13L7.500 9.500zM15.500 9c1.500 1.500 1.500 4.500 0 6M18 6.500c3 3 3 8 0 11"/></symbol>
+  <symbol id="i-gem" viewBox="0 0 24 24"><path d="M7 4h10l4 5.500-9 11-9-11zM3 9.500h18M9.500 9.500L12 20M14.500 9.500L12 20M7 4l2.500 5.500L12 4l2.500 5.500L17 4"/></symbol>
   <symbol id="i-again" viewBox="0 0 24 24"><path d="M5 12a7 7 0 1 0 2.500-5.300M7.800 3v4h4"/></symbol>
   <symbol id="i-close" viewBox="0 0 24 24"><path d="M6 6l12 12M18 6L6 18"/></symbol>
   <symbol id="i-aim" viewBox="0 0 24 24"><path class="solid" d="M12 2.500l7 18-7-4.500-7 4.500z"/></symbol>
@@ -31,12 +32,13 @@
 
 <canvas id="view" aria-label="胖胖点灯，三维冒险游戏"></canvas>
 <div id="tags"></div>
+<output id="fps" hidden></output>
 
 <div id="boot"><svg viewBox="0 0 120 150" aria-hidden="true"><path class="ray" d="M60 38L-30 8v52zM60 38l90-30v52z"/><path class="w" d="M47 54h26l7 78H40z"/><path class="r" d="M45 74h30l1.800 20H43.200zM41.600 113h36.800l1.700 19H39.900zM46 32h28l-14-16z"/><path class="w" d="M42 50h36v5H42z"/><path class="m" d="M50 33h20v17H50z"/><path class="w" d="M30 132h60v5H30z"/></svg><b>正在划船上岛</b></div>
 
 <section id="title" hidden>
   <div class="logo"><h1 aria-label="胖胖点灯"><span aria-hidden="true">胖</span><span aria-hidden="true">胖</span><br aria-hidden="true"><span aria-hidden="true">点</span><span class="lamp" aria-hidden="true">灯</span></h1><p>灯塔灭了，夜里的船回不了家。<br>胖胖得找回五罐月光罐头。</p></div>
-  <nav><button id="resume" class="big" hidden><svg><use href="#i-play"/></svg>接着走</button><button id="begin" class="big"><svg><use href="#i-paw"/></svg>出门</button><div class="links"><button id="titleRanks"><svg><use href="#i-cup"/></svg>最快的猫</button><button id="titlePass"><svg><use href="#i-pass"/></svg>用护照继续</button></div></nav>
+  <nav><button id="resume" class="big" hidden><svg><use href="#i-play"/></svg>接着走</button><button id="begin" class="big"><svg><use href="#i-paw"/></svg>出门</button><div class="links"><button id="titleRanks"><svg><use href="#i-cup"/></svg>最快的猫</button><button id="titlePass"><svg><use href="#i-pass"/></svg>用护照继续</button><button id="titleGfx"><svg><use href="#i-gem"/></svg>画质</button></div></nav>
   <ul class="keys"><li><kbd>W</kbd><kbd>A</kbd><kbd>S</kbd><kbd>D</kbd>走</li><li><kbd>空格</kbd>跳</li><li><kbd>J</kbd>挥爪，空中按是坐下去</li><li><kbd>E</kbd>喵、说话</li><li><kbd>拖动鼠标</kbd>转视角</li></ul>
 </section>
 
@@ -54,7 +56,7 @@
 <div id="pad" hidden><div id="stick"><i></i></div><button data-key="act">爪</button><button data-key="use">喵</button><button data-key="jump">跳</button></div>
 
 <dialog id="pause"><div class="menu"><h2>歇一会儿</h2>
-  <button class="on" data-do="close"><svg><use href="#i-play"/></svg>接着玩</button><button data-do="paw"><svg><use href="#i-paw"/></svg>留个爪印</button><button data-do="hats"><svg><use href="#i-hat"/></svg>换帽子</button><button data-do="ranks"><svg><use href="#i-cup"/></svg>最快的猫</button><button data-do="pass"><svg><use href="#i-pass"/></svg>胖胖护照</button><button data-do="sound"><svg><use href="#i-sound"/></svg><span>关掉声音</span></button><button data-do="restart"><svg><use href="#i-again"/></svg><span>从头再来</span></button></div>
+  <button class="on" data-do="close"><svg><use href="#i-play"/></svg>接着玩</button><button data-do="paw"><svg><use href="#i-paw"/></svg>留个爪印</button><button data-do="hats"><svg><use href="#i-hat"/></svg>换帽子</button><button data-do="ranks"><svg><use href="#i-cup"/></svg>最快的猫</button><button data-do="pass"><svg><use href="#i-pass"/></svg>胖胖护照</button><button data-do="gfx"><svg><use href="#i-gem"/></svg>画质</button><button data-do="sound"><svg><use href="#i-sound"/></svg><span>关掉声音</span></button><button data-do="restart"><svg><use href="#i-again"/></svg><span>从头再来</span></button></div>
   <div id="log"></div></dialog>
 <dialog id="sheet"><header><h2 id="sheetTitle"></h2><button data-close aria-label="关上"><svg><use href="#i-close"/></svg></button></header><div id="sheetBody"></div></dialog>
 <dialog id="chart"><header><h2>胖胖群岛</h2><button data-close aria-label="收起地图"><svg><use href="#i-close"/></svg></button></header><canvas id="chartView" width="1200" height="1200"></canvas><ul class="legend"><li class="a">月光罐头</li><li class="b">冻干，吃了变胖</li><li class="c">猫砂盆，用了变瘦</li></ul></dialog>

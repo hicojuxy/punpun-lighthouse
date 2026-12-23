@@ -49,7 +49,7 @@ const rimMat = new T.MeshBasicMaterial({ color: F.rim }), iris = new T.MeshBasic
 let lidGeo;
 
 export class Cat {
-  constructor(scene, { ghost = false, layers = 7 } = {}) {
+  constructor(scene, { ghost = false } = {}) {
     this.root = group(scene); this.tilt = group(this.root); this.body = group(this.tilt);
     const b = this.body, fuzzy = []; fuzzy.push(clay(b, 'body', bodyParts, { cell: 0.031, color: bodyColor, fur: (x, y, z) => (z > 0.2 ? 1.25 : 1) }));
     this.legs = [[-0.18, 0.25], [0.18, 0.25], [-0.2, -0.4], [0.2, -0.4]].map(([x, z]) => { const l = group(b, x, 0.36, z); fuzzy.push(clay(l, z > 0 ? 'legF' : 'legB', z > 0 ? foreleg : hindleg, { cell: 0.026, color: z > 0 ? null : hockColor, fur: legFur })); return l; });
@@ -71,7 +71,7 @@ export class Cat {
     const R = (this.rings = 19), Q = 12, g = new T.BufferGeometry(), col = [], idx = [], c = new T.Color(); this.tailPos = new Float32Array((R * Q + 1) * 3); this.tailNor = new Float32Array((R * Q + 1) * 3);
     for (let i = 0; i < R; i++) for (let j = 0; j < Q; j++) { c.set(i < 5 ? F.base : [F.light, F.dark, F.base][i % 3]); if (i > 16) c.set(F.light); col.push(c.r, c.g, c.b); const a = i * Q + j, n = i * Q + ((j + 1) % Q); if (i < R - 1) idx.push(a, n, a + Q, n, n + Q, a + Q); else idx.push(a, n, R * Q); }
     c.set(F.light); col.push(c.r, c.g, c.b); g.setAttribute('position', new T.BufferAttribute(this.tailPos, 3)); g.setAttribute('normal', new T.BufferAttribute(this.tailNor, 3)); g.setAttribute('color', new T.Float32BufferAttribute(col, 3)); g.setAttribute('fur', new T.Float32BufferAttribute(new Float32Array(R * Q + 1).fill(1.25), 1)); g.setIndex(idx); this.tail = mesh(b, g, skin, 0, 0.72, -0.62); this.tail.frustumCulled = false; fuzzy.push(this.tail);
-    if (!ghost) for (const m of fuzzy) coat(m, layers); this.sitting = 0;
+    if (!ghost) for (const m of fuzzy) coat(m); this.sitting = 0;
     this.fat = 1; this.phase = 0; this.squash = 0; this.spring = 0; this.meowing = 0; this.swat = 0; this.eat = 0; this.hatId = ''; this.ghost = ghost; this.wag(0, 0, 0);
     if (ghost) { const m = new T.MeshBasicMaterial({ color: 0x9fe8ff, transparent: true, opacity: 0.34, depthWrite: false }); this.root.traverse((o) => { if (o.isMesh) { o.material = m; o.castShadow = o.receiveShadow = false; } }); } else outline(this.root);
   }

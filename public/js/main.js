@@ -8,6 +8,7 @@ import * as A from './audio.js';
 import { sfx, meow } from './audio.js';
 import { api, online, Sea, along } from './net.js';
 import { talk, goals } from './story.js';
+import { TIERS, SIZES, PARTS, settle, guess } from './quality.js';
 import { PHRASES, WORDS, TICK, NAME } from './shared.js';
 
 const $ = (id) => document.getElementById(id), touch = matchMedia('(pointer: coarse)').matches;
@@ -16,7 +17,7 @@ const mem = { get(k) { try { return JSON.parse(localStorage.getItem(`punpun.${k}
 const fresh = () => ({ cans: [], fish: [], broken: [], chicks: [], met: {}, gate: false, gull: 0, reward: false, hat: 'none', time: 0, path: [], splits: {}, weight: 1, at: null, done: false });
 const clean = (d) => { const s = { ...fresh(), ...d }; for (const k of ['cans', 'fish', 'broken', 'chicks', 'path']) if (!Array.isArray(s[k])) s[k] = []; if (!s.met) s.met = {}; if (![1, 2, 3].includes(s.weight)) s.weight = 1; s.gull = Math.min(3, Math.max(0, s.gull | 0)); return s; };
 
-const world = new World($('view')), cat = new Cat(world.scene, { layers: touch ? 6 : 12 });
+const world = new World($('view')), cat = new Cat(world.scene);
 let S = fresh(), P = spawn(L.START), mode = 'title', t = 0, connected = false, sea = null, ghost = null;
 const cam = { yaw: Math.PI, pitch: 0.42, dist: 8.5, at: new T.Vector3(L.START.x, 2, L.START.z), hold: 0, shake: 0, near: 8.5 };
 const far = (a, b) => Math.hypot(a.x - b.x, a.z - b.z), near3 = (a, r, h = 1.6) => far(P, a) < r && Math.abs(P.y - a.y) < h;
@@ -78,7 +79,7 @@ function nextLine() {
 }
 $('talk').onclick = nextLine;
 const clock = (s) => `${Math.floor(s / 60)}:${String(Math.floor(s % 60)).padStart(2, '0')}.${Math.floor((s % 1) * 10)}`;
-function sheet(title, ...body) { $('sheetTitle').textContent = title; $('sheetBody').replaceChildren(...body); if (!$('sheet').open) $('sheet').showModal(); }
+function sheet(title, ...body) { $('sheet').classList.toggle('side', title === '画质'); $('sheetTitle').textContent = title; $('sheetBody').replaceChildren(...body); if (!$('sheet').open) $('sheet').showModal(); }
 const note = (s) => el('p', { textContent: s });
 
 async function ranks() {
@@ -92,6 +93,22 @@ async function ranks() {
 function hats() {
   sheet('换帽子', el('div', { className: 'hats' }, ...L.HATS.map((h) => { const b = el('button', { disabled: h.need > S.fish.length, onclick: () => { S.hat = h.id; cat.wear(h.id); save(); sea?.hi(myName(), h.id); hats(); } }, el('img', { src: PIC.hat[h.id], alt: '' }), h.name, el('span', { textContent: h.need > S.fish.length ? `还差 ${h.need - S.fish.length} 条小鱼干` : S.hat === h.id ? '戴着呢' : '戴上' })); b.setAttribute('aria-pressed', S.hat === h.id); return b; })));
 }
+// ---- 画质 ----
+
+const gpu = (() => { try { const g = world.renderer.getContext(), e = g.getExtension('WEBGL_debug_renderer_info'); return String(g.getParameter(e ? e.UNMASKED_RENDERER_WEBGL : g.RENDERER)); } catch { return ''; } })();
+const home = guess(gpu, touch), saved = mem.get('gfx'); let gfx = saved && typeof saved === 'object' ? saved : { tier: home }, gfxNote = '', fps = 0;
+function useGfx(change) {
+  if (change) { gfx = { ...gfx, ...change }; mem.set('gfx', gfx); } const q = settle(gfx, home), ray = q.ao === 2 || q.water === 2; $('fps').hidden = !gfx.fps; gfxNote = ray && !world.post.traced ? '正在后台搭光追场景，几秒就好。' : '';
+  world.quality(q).then(() => { gfxNote = ''; }, () => { gfxNote = '光追场景没搭起来，先用屏幕空间的效果代替。'; }); if (change && $('sheet').open) gfxSheet();
+}
+function gfxSheet() {
+  const q = settle(gfx, home), press = (b, on) => { b.setAttribute('aria-pressed', on); return b; }, chips = (list, cur, set) => el('div', { className: 'chips' }, ...list.map(([v, s]) => press(el('button', { textContent: s, onclick: () => set(v) }), v === cur)));
+  const rows = [['分辨率', chips(Object.entries(SIZES).sort(([a], [b]) => (Number(a) || 0) - (Number(b) || 0)), q.size, (v) => useGfx({ size: v }))], ...PARTS.map(([k, name, list]) => [name, chips(list, q[k], (v) => useGfx({ set: { ...gfx.set, [k]: v } }))]), ['显示帧率', chips([[false, '关'], [true, '开']], Boolean(gfx.fps), (v) => useGfx({ fps: v }))]];
+  const top = $('sheet').scrollTop; sheet('画质', el('div', { className: 'tiers' }, ...Object.entries(TIERS).map(([k, t]) => press(el('button', { onclick: () => useGfx({ tier: k, set: {} }) }, t.name, el('span', { textContent: t.note })), q.tier === k && !q.custom))), el('p', { className: 'now', id: 'gfxNow' }), el('div', { className: 'dial' }, ...rows.flatMap(([a, b]) => [el('b', { textContent: a }), b]))); $('sheet').scrollTop = top; gfxNow();
+}
+function gfxNow() { const n = $('gfxNow'), v = $('view'); if (n) n.textContent = `正在画 ${v.width} × ${v.height}，每秒 ${fps} 帧。${gfxNote || (settle(gfx, home).size === 'auto' ? '分辨率设为自动时，卡了会自己降低清晰度。' : '分辨率已固定，卡了不会自动降。')}`; }
+setInterval(() => { if (!$('fps').hidden) $('fps').textContent = `${fps} 帧　${$('view').width} × ${$('view').height}`; if ($('sheet').open) gfxNow(); }, 500);
+
 let phrase = 0, word = 0;
 function paw() {
   if (!connected) return sheet('留个爪印', note('这个页面没有接后端，爪印寄不出去。'));
@@ -114,13 +131,13 @@ let sure = 0;
 $('pause').onclick = (e) => {
   const b = e.target.closest('[data-do]'), d = b?.dataset.do; if (!d) return; const word_ = b.querySelector('span');
   if (d === 'restart') { if (!sure) { sure = 1; word_.textContent = '清空进度，再点确定'; return; } $('pause').close(); enter(() => { ghost = null; restart(); }); }
-  ({ close: () => $('pause').close(), paw, hats, ranks, pass, sound: () => { const m = !mem.get('mute'); mem.set('mute', m); A.mute(m); word_.textContent = m ? '打开声音' : '关掉声音'; } })[d]?.();
+  ({ close: () => $('pause').close(), paw, hats, ranks, pass, gfx: gfxSheet, sound: () => { const m = !mem.get('mute'); mem.set('mute', m); A.mute(m); word_.textContent = m ? '打开声音' : '关掉声音'; } })[d]?.();
 };
 function pause() { if (mode !== 'play') return; sure = 0; $('pause').querySelector('[data-do=restart] span').textContent = '从头再来'; journal(); $('pause').querySelector('[data-do=sound] span').textContent = mem.get('mute') ? '打开声音' : '关掉声音'; $('pause').showModal(); save(); }
 for (const b of document.querySelectorAll('[data-close]')) b.onclick = () => b.closest('dialog').close();
 $('pauseBtn').onclick = pause; $('mapBtn').onclick = () => chart();
 $('begin').onclick = () => { if (mem.get('save') && !$('begin').dataset.sure) { $('begin').dataset.sure = 1; $('begin').textContent = '清空进度，重新出门'; return; } enter(() => { ghost = null; restart(); }); };
-$('resume').onclick = () => enter(() => begin(mem.get('save'))); $('titleRanks').onclick = ranks; $('titlePass').onclick = pass; $('endRanks').onclick = ranks; $('endAgain').onclick = () => enter(() => { ghost = null; restart(); });
+$('resume').onclick = () => enter(() => begin(mem.get('save'))); $('titleRanks').onclick = ranks; $('titlePass').onclick = pass; $('titleGfx').onclick = gfxSheet; $('endRanks').onclick = ranks; $('endAgain').onclick = () => enter(() => { ghost = null; restart(); });
 $('endStay').onclick = () => { mode = 'play'; $('ending').hidden = true; $('hud').hidden = false; $('pad').hidden = !touch; };
 
 let base = null; const picture = (src) => Object.assign(new Image(), { src });
@@ -296,8 +313,9 @@ function camera(dt) {
   cam.near += (d - cam.near) * (d < cam.near ? 1 : 1 - Math.exp(-dt * 4)); cam.shake *= Math.exp(-dt * 7); const j = cam.shake * Math.sin(t * 70);
   c.position.set(cam.at.x + dx * cam.near, Math.max(cam.at.y + dy * cam.near + j, 0.35), cam.at.z + dz * cam.near); c.lookAt(cam.at.x, cam.at.y + j * 0.5, cam.at.z);
 }
-let last = 0, bank = 0;
+let last = 0, bank = 0, ticks = 0, tickAt = 0;
 function frame(now, manual) {
+  if (!manual && (++ticks, now - tickAt > 500)) { fps = Math.round((ticks * 1000) / (now - tickAt)); ticks = 0; tickAt = now; }
   const dt = Math.min(0.1, Math.max(0, (now - last) / 1000)); last = now; const frozen = Boolean(document.querySelector('dialog[open]'));
   if (!frozen) { t += dt;
     if (mode === 'end' && finale && t - endAt > 6.5) { finale(); finale = null; }
@@ -313,7 +331,7 @@ function frame(now, manual) {
   if (!manual) requestAnimationFrame(frame);
 }
 addEventListener('resize', () => world.resize()); addEventListener('pagehide', save);
-world.resize(); photos(); A.mute(Boolean(mem.get('mute'))); apply(); world.setTime(3, true); $('resume').hidden = !mem.get('save'); if (mem.get('save')) { $('begin').classList.add('second'); $('begin').textContent = '重新出门'; }
+useGfx(); photos(); A.mute(Boolean(mem.get('mute'))); apply(); world.setTime(3, true); $('resume').hidden = !mem.get('save'); if (mem.get('save')) { $('begin').classList.add('second'); $('begin').textContent = '重新出门'; }
 $('title').hidden = false; $('hud').hidden = true;
 if (location.hostname === 'localhost' && new URLSearchParams(location.search).has('debug')) window.game = { get P() { return P; }, get S() { return S; }, get mode() { return mode; }, L, tap, keys, cam, world, begin, finish, gull, chicks, step: (n) => { for (let i = 0; i < n && mode === 'play'; i++) { t += 1 / 60; play(1 / 60); } }, frames: (n) => { for (let i = 0; i < n; i++) frame(last + 33, true); } };
 world.iris = 0; requestAnimationFrame((n) => { last = n; frame(n); requestAnimationFrame(() => { $('boot').remove(); wipe = { t: 0.42, fn: null }; }); });
