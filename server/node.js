@@ -7,7 +7,7 @@ import { Harbor } from './harbor.js';
 import { accept } from './ws.js';
 
 const PUBLIC = fileURLToPath(new URL('../public/', import.meta.url));
-const TYPES = { '.html': 'text/html; charset=utf-8', '.js': 'text/javascript; charset=utf-8', '.css': 'text/css; charset=utf-8', '.txt': 'text/plain; charset=utf-8', '.jpg': 'image/jpeg' };
+const TYPES = { '.html': 'text/html; charset=utf-8', '.js': 'text/javascript; charset=utf-8', '.css': 'text/css; charset=utf-8', '.txt': 'text/plain; charset=utf-8', '.jpg': 'image/jpeg', '.woff2': 'font/woff2' };
 
 export async function serve({ file = ':memory:', port = 0, host = '127.0.0.1', trustProxy = false, ...options } = {}) {
   const db = new DatabaseSync(file); db.exec('PRAGMA journal_mode = WAL');

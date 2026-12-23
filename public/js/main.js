@@ -3,6 +3,7 @@ import { step, spawn, HEIGHT } from './physics.js';
 import { World } from './world.js';
 import { Cat } from './cat.js';
 import { T, label } from './build.js';
+import { can, fish as fishModel } from './cast.js';
 import * as A from './audio.js';
 import { sfx, meow } from './audio.js';
 import { api, online, Sea, along } from './net.js';
@@ -20,6 +21,21 @@ let S = fresh(), P = spawn(L.START), mode = 'title', t = 0, connected = false, s
 const cam = { yaw: Math.PI, pitch: 0.42, dist: 8.5, at: new T.Vector3(L.START.x, 2, L.START.z), hold: 0, shake: 0, near: 8.5 };
 const far = (a, b) => Math.hypot(a.x - b.x, a.z - b.z), near3 = (a, r, h = 1.6) => far(P, a) < r && Math.abs(P.y - a.y) < h;
 
+// ---- 小图：开场时给真模型拍的照片 ----
+
+const PIC = { weight: [], hat: {}, face: {} };
+function photos() {
+  PIC.can = world.snap(can(null, false), { size: 256, y: 0.58, h: 1.2, yaw: 0.1, up: 0.5 }); PIC.fish = world.snap(fishModel(null), { size: 128, y: 0, h: 1, yaw: Math.PI / 2 + 0.3 });
+  const k = new Cat(null), pose = (w, y = 0) => { for (let i = 0; i < 40; i++) k.update(1 / 20, 1, { x: 0, y: 0, z: 0, yaw: y, weight: w, speed: 0, grounded: true, vy: 0 }); };
+  for (const w of [1, 2, 3]) { pose(w); PIC.weight[w] = world.snap(k.root, { y: 0.92, h: [0, 1.75, 1.95, 2.35][w], yaw: 0.3 }); } pose(1);
+  for (const h of L.HATS) { k.wear(h.id); PIC.hat[h.id] = world.snap(k.root, { y: 1.22, h: 1.5, yaw: 0.35 }); }
+  for (const [id, y, h] of [['otter', 1.5, 1.7], ['crab', 0.85, 2.1], ['hen', 0.95, 1.45], ['frog', 1.2, 1.75], ['worm', 1.15, 1.75]]) PIC.face[id] = world.snap(world.npcs[id], { size: 320, y, h, yaw: 0.25, up: 0.08 });
+  $('fish').querySelector('img').src = PIC.fish; $('found').querySelector('img').src = PIC.can;
+}
+// 圆圈转场：收拢到胖胖身上，换好场景再打开
+let wipe = null;
+function enter(fn) { if (wipe?.fn) return; wipe = { t: 0, fn }; }
+
 // ---- 进度 ----
 
 const treatWait = L.TREATS.map(() => 0);
@@ -30,13 +46,13 @@ function apply() { // 按存档摆好世界
   for (const b of [...L.BREAKABLES, ...L.VASES]) { b.solid.off = S.broken.includes(b.id); (world.breakables[b.id] ?? world.vases[b.id]).visible = !b.solid.off; }
   chicks.forEach((c, i) => { Object.assign(c, L.CHICKS[i], { follow: false }); if (S.chicks.includes(i)) Object.assign(c, { x: L.NPCS[2].x + 0.9 + i * 0.5, z: L.NPCS[2].z + 1 - i * 0.7 }); c.y = L.ground(c.x, c.z); });
   Object.assign(gull, L.PERCHES[S.gull % 4], { fly: 1, can: S.gull >= 3 ? { ...L.PERCHES[3] } : null });
-  cat.wear(S.hat); world.setTime(S.done ? 6 : S.cans.length, true); world.light(S.done ? 1 : 0); hud();
+  seenCans = S.cans.length; cat.wear(S.hat); world.setTime(S.done ? 6 : S.cans.length, true); world.light(S.done ? 1 : 0); hud();
 }
 function save() { if (mode === 'title') return; S.weight = P.weight; S.at = [P.safe.x, P.safe.y, P.safe.z]; mem.set('save', S); }
 function begin(data) {
   S = clean(data); P = spawn(S.at ? { x: S.at[0], y: S.at[1], z: S.at[2] } : L.START, S.weight); treatWait.fill(0);
   Object.assign(cam, { yaw: 0, pitch: 0.4 }); cam.at.set(P.x, P.y + 1.2, P.z); mode = 'play'; apply();
-  $('title').hidden = $('ending').hidden = true; $('hud').hidden = false; $('pad').hidden = !touch; A.start(); hint(data ? '' : touch ? '左边摇杆走路，拖动画面转视角' : 'WASD 走路，空格跳，拖动鼠标转视角', 6);
+  here = ''; $('title').hidden = $('ending').hidden = true; $('hud').hidden = false; $('pad').hidden = !touch; A.start(); hint(data ? '' : touch ? '左边摇杆走路，拖动画面转视角' : 'WASD 走路，空格跳，拖动鼠标转视角', 6); $('tags').replaceChildren();
   sea?.hi(myName(), S.hat);
 }
 const myName = () => mem.get('name') ?? '路过的胖胖';
@@ -45,14 +61,16 @@ const myName = () => mem.get('name') ?? '路过的胖胖';
 
 const ICON = { roof: '屋顶', mill: '风车', castle: '城堡', books: '书堆', gull: '海鸥' };
 const FAT = [, ['苗条', '跳得高，走路轻'], ['圆润', '不高不低，刚刚好'], ['巨胖', '压得动、吹不走、会漂']];
+let seenCans = 0, seenFish = 0; const replay = (n, c) => { n.classList.remove(c); void n.offsetWidth; n.classList.add(c); };
+const tins = () => L.CANS.map((c) => el('figure', { className: S.cans.includes(c.id) ? (S.cans.at(-1) === c.id && S.cans.length > seenCans ? 'got new' : 'got') : '' }, el('img', { src: PIC.can, alt: '' }), ICON[c.id]));
 function hud() {
-  $('stamps').replaceChildren(...L.CANS.map((c) => el('i', { textContent: ICON[c.id], className: S.cans.includes(c.id) ? 'got' : '' }))); $('stamps').setAttribute('aria-label', `月光罐头 ${S.cans.length}，共 5 罐`);
-  $('fish').textContent = `小鱼干 ${S.fish.length}/${L.FISH.length}`; $('goal').textContent = S.done ? '灯亮着，慢慢逛' : goals(S);
-  $('belly').setAttribute('rx', [0, 22, 33, 50][P.weight]); $('scaleName').textContent = FAT[P.weight][0]; $('scaleNote').textContent = FAT[P.weight][1]; $('scale').setAttribute('aria-label', `体重：${FAT[P.weight][0]}`);
+  $('stamps').replaceChildren(...tins()); seenCans = S.cans.length; $('stamps').setAttribute('aria-label', `月光罐头 ${S.cans.length}，共 5 罐`);
+  const f = $('fish'); f.querySelector('b').textContent = S.fish.length; f.querySelector('i').textContent = `/ ${L.FISH.length}`; if (S.fish.length > seenFish) replay(f, 'bump'); seenFish = S.fish.length; $('goal').querySelector('span').textContent = S.done ? '灯亮着，慢慢逛' : goals(S);
+  const pic = $('scale').querySelector('img'); if (pic.dataset.w !== String(P.weight)) { pic.dataset.w = P.weight; pic.src = PIC.weight[P.weight]; replay($('scale'), 'bump'); setTimeout(() => $('scale').classList.remove('bump'), 260); } $('scale').querySelectorAll('.pips i').forEach((q, i) => { q.className = i < P.weight ? 'on' : ''; }); $('scaleName').textContent = FAT[P.weight][0]; $('scaleNote').textContent = FAT[P.weight][1]; $('scale').setAttribute('aria-label', `体重：${FAT[P.weight][0]}`);
 }
-let hintUntil = 0; const hint = (s, sec = 3) => { $('hint').textContent = s; hintUntil = t + sec; };
+let hintUntil = 0; const tell = (s) => { if ($('hint').dataset.s === s) return; $('hint').dataset.s = s; const m = /^按 E：(.*)$/.exec(s); $('hint').replaceChildren(...(m ? [el('kbd', { textContent: 'E' }), m[1]] : s ? [s] : [])); }, hint = (s, sec = 3) => { tell(s); hintUntil = t + sec; };
 let lines = [], shown = 0, after = null;
-function say(who, list, then) { mode = 'talk'; lines = [...list]; after = then; $('who').textContent = who; $('talk').hidden = false; $('pad').hidden = true; $('hint').textContent = ''; nextLine(); }
+function say(who, list, then, face) { mode = 'talk'; $('face').src = PIC.face[face]; keys.clear(); lines = [...list]; after = then; $('who').textContent = who; $('talk').hidden = false; $('pad').hidden = true; tell(''); nextLine(); }
 function nextLine() {
   const full = $('words').dataset.full ?? ''; if (shown < full.length) { shown = full.length; $('words').textContent = full; return; }
   if (!lines.length) { $('talk').hidden = true; $('pad').hidden = !touch; $('words').dataset.full = ''; mode = 'play'; const f = after; after = null; f?.(); return; }
@@ -65,58 +83,55 @@ const note = (s) => el('p', { textContent: s });
 
 async function ranks() {
   const mine = mem.get('best'), out = [];
-  const race = (id, who) => el('button', { textContent: '和它赛跑', onclick: async () => { try { ghost = { path: id === 'me' ? mine.path : (await api(`runs/${id}`)).path, name: who }; $('sheet').close(); $('pause').close(); restart(); hint(`影子是${who}，从码头一起出发`, 5); } catch (e) { sheet('最快的猫', note(e.message)); } } });
+  const race = (id, who) => el('button', { textContent: '和它赛跑', onclick: async () => { try { ghost = { path: id === 'me' ? mine.path : (await api(`runs/${id}`)).path, name: who }; $('sheet').close(); $('pause').close(); const g = ghost; enter(() => { ghost = g; restart(); hint(`影子是${who}，从码头一起出发`, 5); }); } catch (e) { sheet('最快的猫', note(e.message)); } } });
   const row = (n, name, time, fish, b) => el('tr', {}, ...[n, name, clock(time), `${fish} 条`].map((x) => el('td', { textContent: x })), el('td', {}, b));
   if (mine) out.push(el('table', {}, row('我', '自己最快', mine.time, mine.fish, race('me', '上次的自己'))));
   if (connected) { try { const d = await api('runs'); out.push(d.runs.length ? el('table', {}, ...d.runs.map((r, i) => row(i + 1, r.name, r.time, r.fish, race(r.id, r.name)))) : note('还没有猫点亮过灯塔，第一名空着。')); } catch (e) { out.push(note(e.message)); } } else out.push(note(mine ? '这个页面没有接后端，只记录你自己的成绩。' : '点亮一次灯塔，你的航线就会记在这里，下次可以和自己赛跑。'));
   sheet('最快的猫', ...out);
 }
 function hats() {
-  sheet('换帽子', el('div', { className: 'chips' }, ...L.HATS.map((h) => { const b = el('button', { textContent: h.need > S.fish.length ? `${h.name}（${h.need} 条小鱼干）` : h.name, disabled: h.need > S.fish.length, onclick: () => { S.hat = h.id; cat.wear(h.id); save(); sea?.hi(myName(), h.id); hats(); } }); b.setAttribute('aria-pressed', S.hat === h.id); return b; })));
+  sheet('换帽子', el('div', { className: 'hats' }, ...L.HATS.map((h) => { const b = el('button', { disabled: h.need > S.fish.length, onclick: () => { S.hat = h.id; cat.wear(h.id); save(); sea?.hi(myName(), h.id); hats(); } }, el('img', { src: PIC.hat[h.id], alt: '' }), h.name, el('span', { textContent: h.need > S.fish.length ? `还差 ${h.need - S.fish.length} 条小鱼干` : S.hat === h.id ? '戴着呢' : '戴上' })); b.setAttribute('aria-pressed', S.hat === h.id); return b; })));
 }
 let phrase = 0, word = 0;
 function paw() {
   if (!connected) return sheet('留个爪印', note('这个页面没有接后端，爪印寄不出去。'));
   const chips = (list, cur, set) => el('div', { className: 'chips' }, ...list.map((s, i) => { const b = el('button', { textContent: s, onclick: () => { set(i); paw(); } }); b.setAttribute('aria-pressed', i === cur); return b; }));
-  sheet('留个爪印', note('拼一句话留在脚下，别的猫路过就能看到。'), chips(PHRASES, phrase, (i) => { phrase = i; }), chips(WORDS, word, (i) => { word = i; }), el('output', { textContent: `${PHRASES[phrase]}${WORDS[word]}` }),
-    el('button', { className: 'main', textContent: '按下爪印', onclick: async () => { try { addNote(await api('notes', 'POST', { x: P.x, y: P.y, z: P.z, phrase, word })); $('sheet').close(); $('pause').close(); hint('爪印留好了'); } catch (e) { sheet('留个爪印', note(e.message)); } } }));
+  sheet('留个爪印', note('拼一句话留在脚下，别的猫路过就能看到。'), el('output', { className: 'ticket', textContent: `${PHRASES[phrase]}${WORDS[word]}` }), chips(PHRASES, phrase, (i) => { phrase = i; }), chips(WORDS, word, (i) => { word = i; }),
+    el('button', { className: 'big', textContent: '按下爪印', onclick: async () => { try { addNote(await api('notes', 'POST', { x: P.x, y: P.y, z: P.z, phrase, word })); $('sheet').close(); $('pause').close(); hint('爪印留好了'); } catch (e) { sheet('留个爪印', note(e.message)); } } }));
 }
 function pass() {
   if (!connected) return sheet('胖胖护照', note('这个页面没有接后端。进度已经自动存在这个浏览器里。'));
   const AB = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789', input = el('input', { maxLength: 12, autocomplete: 'off', placeholder: '12 位护照号' }), msg = note(''); input.setAttribute('aria-label', '护照号');
   const kids = [];
-  if (mode !== 'title') kids.push(note('把进度寄存到邮局，换台设备也能接着玩。护照号等于钥匙，自己收好。'), el('button', { className: 'main', textContent: '寄存现在的进度', onclick: async () => { try { let c = mem.get('code'); if (!c) { c = [...crypto.getRandomValues(new Uint8Array(12))].map((v) => AB[v % 32]).join(''); mem.set('code', c); } save(); await api(`saves/${c}`, 'PUT', S); msg.textContent = `已寄存。护照号：${c}`; } catch (e) { msg.textContent = e.message; } } }));
-  kids.push(input, el('button', { textContent: '用这本护照继续', onclick: async () => { try { const c = input.value.trim().toUpperCase(); if (!/^[A-HJ-NP-Z2-9]{12}$/.test(c)) throw new Error('护照号是 12 位字母和数字'); const d = await api(`saves/${c}`); mem.set('code', c); $('sheet').close(); $('pause').close(); ghost = null; begin(d); save(); } catch (e) { msg.textContent = e.message; } } }), msg);
+  if (mode !== 'title') kids.push(note('把进度寄存到邮局，换台设备也能接着玩。护照号等于钥匙，自己收好。'), el('button', { className: 'big', textContent: '寄存现在的进度', onclick: async () => { try { let c = mem.get('code'); if (!c) { c = [...crypto.getRandomValues(new Uint8Array(12))].map((v) => AB[v % 32]).join(''); mem.set('code', c); } save(); await api(`saves/${c}`, 'PUT', S); msg.textContent = `已寄存。护照号：${c}`; } catch (e) { msg.textContent = e.message; } } }));
+  kids.push(input, el('button', { textContent: '用这本护照继续', onclick: async () => { try { const c = input.value.trim().toUpperCase(); if (!/^[A-HJ-NP-Z2-9]{12}$/.test(c)) throw new Error('护照号是 12 位字母和数字'); const d = await api(`saves/${c}`); mem.set('code', c); $('sheet').close(); $('pause').close(); enter(() => { ghost = null; begin(d); save(); }); } catch (e) { msg.textContent = e.message; } } }), msg);
   sheet('胖胖护照', ...kids);
 }
 function restart() { mem.set('save', null); begin(null); }
+const stats = (rows) => rows.map(([a, b]) => el('div', {}, el('dt', { textContent: a }), el('dd', { textContent: b })));
+function journal() { $('log').replaceChildren(el('h3', { textContent: `月光罐头 ${S.cans.length}/5` }), el('div', { className: 'cans' }, ...tins()), el('dl', { className: 'stats' }, ...stats([['小鱼干', `${S.fish.length}/${L.FISH.length}`], ['小鸡', `${S.chicks.length}/3`], ['出门多久', clock(S.time).split('.')[0]]])), el('p', { textContent: S.done ? '灯塔亮着，船都回来了。剩下的小鱼干可以慢慢找。' : { 1: '现在很苗条：跳得高，脚步轻。风大的地方站不住。', 2: '现在很圆润：不高不低，刚刚好。', 3: '现在是巨胖：压得动石板，吹不走，会漂。想瘦就去猫砂盆。' }[P.weight] })); }
 let sure = 0;
 $('pause').onclick = (e) => {
-  const d = e.target.dataset.do; if (!d) return;
-  if (d === 'restart') { if (!sure) { sure = 1; e.target.textContent = '进度会清空，再点一次确定'; return; } $('pause').close(); ghost = null; restart(); }
-  ({ close: () => $('pause').close(), paw, hats, ranks, pass, sound: () => { const m = !mem.get('mute'); mem.set('mute', m); A.mute(m); e.target.textContent = m ? '打开声音' : '关掉声音'; } })[d]?.();
+  const b = e.target.closest('[data-do]'), d = b?.dataset.do; if (!d) return; const word_ = b.querySelector('span');
+  if (d === 'restart') { if (!sure) { sure = 1; word_.textContent = '清空进度，再点确定'; return; } $('pause').close(); enter(() => { ghost = null; restart(); }); }
+  ({ close: () => $('pause').close(), paw, hats, ranks, pass, sound: () => { const m = !mem.get('mute'); mem.set('mute', m); A.mute(m); word_.textContent = m ? '打开声音' : '关掉声音'; } })[d]?.();
 };
-function pause() { if (mode !== 'play') return; sure = 0; $('pause').querySelector('[data-do=restart]').textContent = '从头再来'; $('pause').querySelector('[data-do=sound]').textContent = mem.get('mute') ? '打开声音' : '关掉声音'; $('pause').showModal(); save(); }
+function pause() { if (mode !== 'play') return; sure = 0; $('pause').querySelector('[data-do=restart] span').textContent = '从头再来'; journal(); $('pause').querySelector('[data-do=sound] span').textContent = mem.get('mute') ? '打开声音' : '关掉声音'; $('pause').showModal(); save(); }
 for (const b of document.querySelectorAll('[data-close]')) b.onclick = () => b.closest('dialog').close();
 $('pauseBtn').onclick = pause; $('mapBtn').onclick = () => chart();
-$('begin').onclick = () => { if (mem.get('save') && !$('begin').dataset.sure) { $('begin').dataset.sure = 1; $('begin').textContent = '清空进度，重新出门'; return; } ghost = null; restart(); };
-$('resume').onclick = () => begin(mem.get('save')); $('titleRanks').onclick = ranks; $('titlePass').onclick = pass; $('endRanks').onclick = ranks; $('endAgain').onclick = () => { ghost = null; restart(); };
+$('begin').onclick = () => { if (mem.get('save') && !$('begin').dataset.sure) { $('begin').dataset.sure = 1; $('begin').textContent = '清空进度，重新出门'; return; } enter(() => { ghost = null; restart(); }); };
+$('resume').onclick = () => enter(() => begin(mem.get('save'))); $('titleRanks').onclick = ranks; $('titlePass').onclick = pass; $('endRanks').onclick = ranks; $('endAgain').onclick = () => enter(() => { ghost = null; restart(); });
 $('endStay').onclick = () => { mode = 'play'; $('ending').hidden = true; $('hud').hidden = false; $('pad').hidden = !touch; };
 
-let base = null;
-function chart() {
-  if (mode !== 'play') return; const c = $('chartView'), k = c.getContext('2d'), N = 900, m = (v) => ((v + L.HALF) / L.SIZE) * N;
-  if (!base) { base = document.createElement('canvas'); base.width = base.height = 300; const b = base.getContext('2d'), img = b.createImageData(300, 300); for (let j = 0; j < 300; j++) for (let i = 0; i < 300; i++) { const h = L.ground(i / 2 - 75, j / 2 - 75), q = h < -1.5 ? [47, 163, 190] : h < -0.1 ? [112, 212, 208] : h < 1.1 ? [250, 219, 155] : h > 4 ? [182, 160, 126] : [152, 206, 96]; img.data.set([...q, 255], (j * 300 + i) * 4); } b.putImageData(img, 0, 0); }
-  k.imageSmoothingEnabled = true; k.drawImage(base, 0, 0, N, N); k.fillStyle = '#b9713a'; for (const p of L.PLANKS) { k.save(); k.translate(m(p.x), m(p.z)); k.rotate(-p.yaw); k.fillRect(-7, -3, 14, 6); k.restore(); }
-  k.font = '700 26px "Yuanti SC", YouYuan, "Microsoft YaHei", sans-serif'; k.textAlign = 'center'; k.lineJoin = 'round';
-  const word_ = (s, x, y, f = '#1f3346') => { k.lineWidth = 7; k.strokeStyle = '#fffdf6'; k.strokeText(s, x, y); k.fillStyle = f; k.fillText(s, x, y); };
-  for (const l of L.LITTERS) { k.fillStyle = '#2468a0'; k.fillRect(m(l.x) - 8, m(l.z) - 6, 16, 12); }
-  for (const q of L.TREATS) { k.fillStyle = '#9a4a32'; k.beginPath(); k.arc(m(q.x), m(q.z), 6, 0, 7); k.fill(); }
-  for (const q of L.CANS) if (!S.cans.includes(q.id)) { k.fillStyle = '#ffb635'; k.strokeStyle = '#1f3346'; k.lineWidth = 4; k.beginPath(); k.arc(m(q.x), m(q.z), 13, 0, 7); k.fill(); k.stroke(); }
-  for (const i of L.ISLANDS) word_(i.name, m(i.x), m(i.z) + (i.r > 10 ? 74 : 50));
-  k.save(); k.translate(m(P.x), m(P.z)); k.rotate(-P.yaw); k.fillStyle = '#dc3f22'; k.strokeStyle = '#fff'; k.lineWidth = 4; k.beginPath(); k.moveTo(0, 18); k.lineTo(-12, -12); k.lineTo(0, -5); k.lineTo(12, -12); k.closePath(); k.stroke(); k.fill(); k.restore();
-  k.textAlign = 'left'; k.font = '700 21px "Yuanti SC", YouYuan, "Microsoft YaHei", sans-serif'; [['#ffb635', '月光罐头'], ['#9a4a32', '冻干'], ['#2468a0', '猫砂盆'], ['#dc3f22', '胖胖']].forEach(([f, s], i) => { k.fillStyle = f; k.beginPath(); k.arc(N - 140, N - 118 + i * 30, 9, 0, 7); k.fill(); word_(s, N - 122, N - 111 + i * 30); });
-  $('chart').showModal();
+let base = null; const picture = (src) => Object.assign(new Image(), { src });
+function chart() { // 底图是从正上方给真场景拍的一张照片
+  if (mode !== 'play') return; const c = $('chartView'), k = c.getContext('2d'), N = 1200, m = (v) => ((v + L.HALF) / L.SIZE) * N; base ??= world.map(N); PIC.tin ??= picture(PIC.can);
+  k.drawImage(base, 0, 0); k.textAlign = 'center'; k.lineJoin = 'round';
+  const dot = (f, x, y, r, sq) => { k.fillStyle = f; k.strokeStyle = '#143a45'; k.lineWidth = 5; k.beginPath(); sq ? k.roundRect(x - r, y - r, r * 2, r * 2, 5) : k.arc(x, y, r, 0, 7); k.stroke(); k.fill(); };
+  for (const l of L.LITTERS) dot('#4fc4b8', m(l.x), m(l.z), 10, true); for (const q of L.TREATS) dot('#c4664a', m(q.x), m(q.z), 8);
+  k.font = '46px Guan, "Microsoft YaHei", sans-serif'; for (const i of L.ISLANDS) { const x = m(i.x), y = m(i.z) + i.r * 8 - 14; k.lineWidth = 12; k.strokeStyle = '#143a45'; k.strokeText(i.name, x, y); k.fillStyle = '#fff3d4'; k.fillText(i.name, x, y); }
+  const cans = () => { for (const q of L.CANS) if (!S.cans.includes(q.id)) { const x = m(q.x), y = m(q.z); k.fillStyle = '#ffdc7799'; k.beginPath(); k.arc(x, y, 38, 0, 7); k.fill(); k.drawImage(PIC.tin, x - 40, y - 40, 80, 80); } }; PIC.tin.complete ? cans() : (PIC.tin.onload = cans);
+  k.save(); k.translate(m(P.x), m(P.z)); k.rotate(-P.yaw); k.fillStyle = '#e94b2b'; k.strokeStyle = '#fff3d4'; k.lineWidth = 8; k.beginPath(); k.moveTo(0, 30); k.lineTo(-20, -20); k.lineTo(0, -9); k.lineTo(20, -20); k.closePath(); k.stroke(); k.fill(); k.restore(); $('chart').showModal();
 }
 
 // ---- 操作 ----
@@ -149,9 +164,10 @@ function read() {
 
 // ---- 玩法 ----
 
+let foundTimer = 0;
 function take(id) {
   S.cans.push(id); S.splits[id] = S.time; sfx.can(); world.puff(P.x, P.y + 1, P.z, 16, 0xffd35a, 4); world.setTime(S.cans.length); hud(); save();
-  hint(S.cans.length === 5 ? '五罐齐了！天快黑了，回灯塔去' : `找到月光罐头！还差 ${5 - S.cans.length} 罐`, 5);
+  const f = $('found'), left = 5 - S.cans.length; f.hidden = true; void f.offsetWidth; f.querySelector('b').textContent = L.CANS.find((c) => c.id === id).name; f.querySelector('span').textContent = left ? `还差 ${left} 罐，天又晚了一点` : '五罐齐了！天快黑了，回灯塔去'; f.hidden = false; clearTimeout(foundTimer); foundTimer = setTimeout(() => { f.hidden = true; }, 3000);
 }
 function smash(b, vase) {
   S.broken.push(b.id); b.solid.off = true; (vase ? world.vases : world.breakables)[b.id].visible = false;
@@ -181,13 +197,13 @@ function usable() {
 let litter = 0;
 function meet(n) {
   P.yaw = Math.atan2(n.x - P.x, n.z - P.z); world.npcs[n.id].rotation.y = Math.atan2(P.x - n.x, P.z - n.z); const list = talk[n.id](S);
-  say(n.name, list, () => { S.met[n.id] = true; if (n.id === 'hen' && S.chicks.length === 3 && !S.reward) { S.reward = true; const free = L.FISH.filter((f) => !S.fish.includes(f.id)).slice(-8); S.fish.push(...free.map((f) => f.id)); sfx.can(); hint(`得到 ${free.length} 条小鱼干`, 4); } if (n.id === 'otter' && S.cans.length === 5 && !S.done) finish(); hud(); save(); });
+  say(n.name, list, () => { S.met[n.id] = true; if (n.id === 'hen' && S.chicks.length === 3 && !S.reward) { S.reward = true; const free = L.FISH.filter((f) => !S.fish.includes(f.id)).slice(-8); S.fish.push(...free.map((f) => f.id)); sfx.can(); hint(`得到 ${free.length} 条小鱼干`, 4); } if (n.id === 'otter' && S.cans.length === 5 && !S.done) finish(); hud(); save(); }, n.id);
 }
 let endAt = 0, finale = null;
 function finish() {
-  record(true); S.done = true; mode = 'end'; endAt = t; world.setTime(6); sfx.win(); $('hud').hidden = $('pad').hidden = true;
+  record(true); S.done = true; mode = 'end'; $('place').classList.remove('go'); $('found').hidden = true; endAt = t; world.setTime(6); sfx.win(); $('hud').hidden = $('pad').hidden = true;
   const best = mem.get('best'); if (!best || S.time < best.time) mem.set('best', { time: S.time, fish: S.fish.length, path: S.path }); mem.set('save', S);
-  finale = () => { $('ending').hidden = false; $('endText').textContent = `用时 ${clock(S.time)}，小鱼干 ${S.fish.length}/${L.FISH.length}。${best && S.time < best.time ? `比上次快了 ${(best.time - S.time).toFixed(1)} 秒。` : '夜里的船看见光，一艘接一艘回来了。'}`; $('endName').value = mem.get('name') ?? ''; $('record').hidden = !connected; $('endNote').textContent = ''; };
+  finale = () => { $('ending').hidden = false; $('endStats').className = 'stats'; $('endStats').replaceChildren(...stats([['用时', clock(S.time)], ['小鱼干', `${S.fish.length}/${L.FISH.length}`], ['小鸡', `${S.chicks.length}/3`]])); $('endText').textContent = `${best && S.time < best.time ? `比上次快了 ${(best.time - S.time).toFixed(1)} 秒。` : '夜里的船看见光，一艘接一艘回来了。'}`; $('endName').value = mem.get('name') ?? ''; $('record').hidden = !connected; $('endNote').textContent = ''; };
 }
 $('record').onsubmit = async (e) => {
   e.preventDefault(); const name = $('endName').value.trim(); if (!NAME.test(name)) { $('endNote').textContent = '名字要 1 到 8 个字，只用文字和数字'; return; }
@@ -218,11 +234,19 @@ function play(dt) {
   if (!gull.can && gull.fly >= 1 && P.weight > 1 && far(P, gull) < 7 && Math.abs(P.y - gull.y) < 4 && speed > 1) spook(false);
   if (!S.gate && P.grounded && near3(L.PLATE, L.PLATE.r, 0.7)) { if (P.weight === 3) { S.gate = L.GATE.off = true; sfx.gate(); cam.shake = 0.3; hint('石板沉下去了，城门开了', 4); save(); } else hint('石板纹丝不动，还不够重', 1); }
   chicks.forEach((c, i) => { if (!c.follow) return; const d = far(P, c), gap = 1.3 + i * 0.6; if (d > gap) { const k = Math.min(1, (dt * Math.min(9, (d - gap) * 4)) / d); c.x += (P.x - c.x) * k; c.z += (P.z - c.z) * k; } c.yaw = Math.atan2(P.x - c.x, P.z - c.z); const g = L.surface(c.x, c.z); c.y += ((Math.abs(g - P.y) < 2 ? g : P.y) - c.y) * Math.min(1, dt * 10); if (far(c, L.NPCS[2]) < 4) { c.follow = false; S.chicks.push(i); sfx.chick(); hint(S.chicks.length === 3 ? '三只都到家了，去和芦花鸡说一声' : '小鸡到家了', 4); save(); } });
-  if (spot) { $('hint').textContent = `${touch ? '按“用”' : '按 E'}：${spot.text}`; hintUntil = t + 0.1; } else if (t > hintUntil) $('hint').textContent = '';
+  if (spot) { tell(`${touch ? '按“用”' : '按 E'}：${spot.text}`); hintUntil = t + 0.1; } else if (t > hintUntil) tell(''); compass();
   if (t > saveAt) { saveAt = t + 4; save(); }
   if (!cam.hold || t > cam.hold) cam.yaw -= input.side * dt * 1.15; 
 }
 let saveAt = 0;
+// 目标箭头，还有踏上新岛时的地名
+let here = '';
+const ABOUT = { light: '胖胖的家', mill: '风能把瘦猫吹飞', castle: '进门先称体重', books: '橡皮弹力很足', bay: '有只海鸥不太讲理', isletA: '漂着才到得了', isletB: '漂着才到得了' };
+function compass() {
+  const left = L.CANS.filter((c) => !S.cans.includes(c.id)).map((c) => (c.id === 'gull' ? gull.can ?? gull : c)), aim = S.done ? null : !S.met.otter ? L.NPCS[0] : left.length ? left.reduce((a, b) => (far(P, a) < far(P, b) ? a : b)) : L.DOOR, g = $('goal'), a = g.querySelector('svg'), d = g.querySelector('i');
+  a.style.display = aim ? '' : 'none'; if (aim) { a.style.transform = `rotate(${cam.yaw + Math.PI - Math.atan2(aim.x - P.x, aim.z - P.z)}rad)`; const m = `${Math.round(far(P, aim))} 米`; if (d.textContent !== m) d.textContent = m; } else if (d.textContent) d.textContent = '';
+  const isle = P.grounded && L.ISLANDS.find((s) => far(P, s) < s.r - 1.5); if (isle && isle.id !== here) { here = isle.id; $('place').firstChild.textContent = isle.name; $('place').lastChild.textContent = ABOUT[here]; replay($('place'), 'go'); }
+}
 
 // ---- 爪印与其他猫 ----
 
@@ -244,7 +268,7 @@ const shade = new Cat(world.scene, { ghost: true }); shade.root.visible = false;
 // ---- 画面 ----
 
 function scenery(dt) {
-  L.FISH.forEach((f, i) => { const g = world.fish[i]; g.visible = !S.fish.includes(f.id) && (!f.inside || S.broken.includes(f.inside)); if (g.visible) { g.rotation.y = t * 2 + i; g.position.y = f.y + 0.75 + Math.sin(t * 2.5 + i) * 0.1; } });
+  L.FISH.forEach((f, i) => { const g = world.fish[i]; g.visible = !S.fish.includes(f.id) && (!f.inside || S.broken.includes(f.inside)) && far(P, f) < 60; if (g.visible) { g.rotation.y = t * 2 + i; g.position.y = f.y + 0.75 + Math.sin(t * 2.5 + i) * 0.1; } });
   world.treats.forEach((g, i) => { g.food.visible = treatWait[i] <= 0; });
   for (const c of L.CANS) { const g = world.cans[c.id]; g.visible = !S.cans.includes(c.id) && (c.id !== 'gull' || Boolean(gull.can)); if (c.id === 'gull' && gull.can) g.position.set(gull.can.x, gull.can.y, gull.can.z); g.spin.rotation.y = t * 1.5; g.spin.position.y = 0.6 + Math.sin(t * 2) * 0.1; }
   const G = world.gull, flying = gull.fly < 1; if (flying) { gull.fly = Math.min(1, gull.fly + dt / (gull.can ? 4 : 1.7)); const u = gull.fly, a = gull.from, b = gull.to; gull.x = a.x + (b.x - a.x) * u; gull.z = a.z + (b.z - a.z) * u; gull.y = a.y + (b.y - a.y) * u + Math.sin(u * Math.PI) * (gull.can ? 0 : 5); G.rotation.y = Math.atan2(b.x - a.x, b.z - a.z); } else if (!gull.can) G.rotation.y = Math.atan2(P.x - gull.x, P.z - gull.z);
@@ -261,9 +285,10 @@ function tags() {
   while ($('tags').children.length < list.length) $('tags').append(el('div')); while ($('tags').children.length > list.length) $('tags').lastChild.remove();
   list.forEach(([o, h, s], i) => { const d = $('tags').children[i]; v3.set(o.x, o.y + h, o.z).project(world.camera); if (d.textContent !== s) d.textContent = s; d.style.visibility = v3.z < 1 ? '' : 'hidden'; d.style.transform = `translate(${((v3.x + 1) / 2) * innerWidth}px, ${((1 - v3.y) / 2) * innerHeight}px) translate(-50%, -100%)`; });
 }
+const POSE = { x: 1.2, z: 27, yaw: -0.08, cam: -0.13 }; // 标题画面里胖胖坐的地方
 function camera(dt) {
   const c = world.camera;
-  if (mode === 'title') { const a = 0.55 + Math.sin(t * 0.12) * 0.2, w = innerWidth < innerHeight; c.position.set(P.x + Math.sin(a) * 5.6, P.y + 1.7, P.z + Math.cos(a) * 5.6); c.lookAt(P.x - (w ? 0 : 1.9) * Math.cos(a), P.y + (w ? -0.2 : 1.25), P.z + (w ? 0 : 1.9) * Math.sin(a)); return; }
+  if (mode === 'title') { const a = POSE.cam + Math.sin(t * 0.15) * 0.05, w = innerWidth < innerHeight, d = w ? 7.2 : 5.4, y = L.ground(POSE.x, POSE.z); c.position.set(POSE.x + Math.sin(a) * d, y + (w ? 1.3 : 1.05), POSE.z + Math.cos(a) * d); c.lookAt(POSE.x - (w ? 0 : 1.5) * Math.cos(a), y + (w ? 1.5 : 1.75), POSE.z + (w ? 0 : 1.5) * Math.sin(a)); return; }
   if (mode === 'end') { const u = Math.min(1, (t - endAt) / 6), e = u * u * (3 - 2 * u), a = 0.5 + (t - endAt) * 0.035; v3.set(L.LIGHT.x + Math.sin(a) * 30 * e + (P.x - L.LIGHT.x) * (1 - e), 4 + 15 * e, L.LIGHT.z + Math.cos(a) * 30 + 6); c.position.lerp(v3, Math.min(1, dt * 1.6)); c.lookAt(L.LIGHT.x - 6 * e, 4 + 6 * e, L.LIGHT.z); world.light(Math.max(0, Math.min(1, (t - endAt - 2.6) / 1.2))); return; }
   const k = 1 - Math.exp(-dt * 12); cam.at.x += (P.x - cam.at.x) * k; cam.at.z += (P.z - cam.at.z) * k; cam.at.y += (P.y + 1.25 - cam.at.y) * (1 - Math.exp(-dt * 7));
   const dx = Math.sin(cam.yaw) * Math.cos(cam.pitch), dy = Math.sin(cam.pitch), dz = Math.cos(cam.yaw) * Math.cos(cam.pitch), want = cam.dist * (mode === 'talk' ? 0.72 : 1); let d = want;
@@ -280,14 +305,16 @@ function frame(now, manual) {
     if (mode === 'litter' && (litter -= dt) <= 0) { mode = 'play'; fat(1); cat.squash = -0.3; hint('一身轻'); save(); }
     if (mode === 'talk') { const full = $('words').dataset.full ?? ''; if (shown < full.length) { const n = Math.min(full.length, shown + dt * 34); if (Math.floor(n) > Math.floor(shown) && Math.floor(n) % 3 === 0) sfx.talk(); shown = n; $('words').textContent = full.slice(0, Math.floor(n)); } }
   }
-  const run = mode === 'play' ? Math.hypot(P.vx, P.vz) : 0; cat.root.visible = !(mode === 'play' && cam.near < 1.4);
-  cat.update(dt, t, { ...P, speed: run, sit: mode === 'title' || mode === 'litter' || mode === 'end', yaw: mode === 'title' ? 0.5 : P.yaw, grounded: P.grounded });
-  scenery(dt); camera(dt); tags(); world.render(t, dt, mode === 'end' ? L.LIGHT : P, mode === 'play' || mode === 'talk' || mode === 'litter');
+  if (wipe) { wipe.t += Math.min(0.1, dt || 1 / 60); const u = wipe.t / 0.42; if (u >= 1 && wipe.fn) { wipe.fn(); wipe.fn = null; } world.iris = wipe.fn ? 1.3 * (1 - u) ** 1.4 : 1.6 * Math.min(1, (u - 1) / 1.5) ** 1.6; if (u >= 2.5) { wipe = null; world.iris = 3; } }
+  const title = mode === 'title', run = mode === 'play' ? Math.hypot(P.vx, P.vz) : 0; cat.root.visible = !(mode === 'play' && cam.near < 1.4);
+  cat.update(dt, t, { ...P, ...(title ? { x: POSE.x, y: L.ground(POSE.x, POSE.z), z: POSE.z, weight: 2 } : {}), speed: run, sit: mode === 'title' || mode === 'litter' || mode === 'end', yaw: title ? POSE.yaw : P.yaw, grounded: P.grounded });
+  scenery(dt); camera(dt); tags(); world.render(t, dt, mode === 'end' ? L.LIGHT : title ? { x: POSE.x, y: 2, z: POSE.z } : P, mode === 'play' || mode === 'talk' || mode === 'litter');
   if (sea && mode !== 'title' && now > sent) { sent = now + 125; sea.at([...[P.x, P.y, P.z, Math.atan2(Math.sin(P.yaw), Math.cos(P.yaw))].map((v) => Math.round(v * 10)), P.weight, (P.grounded ? 0 : 1) | (P.floating ? 2 : 0) | (P.slam ? 4 : 0)]); }
   if (!manual) requestAnimationFrame(frame);
 }
 addEventListener('resize', () => world.resize()); addEventListener('pagehide', save);
-world.resize(); A.mute(Boolean(mem.get('mute'))); apply(); $('resume').hidden = !mem.get('save'); if (mem.get('save')) { $('resume').parentElement.prepend($('resume')); $('begin').classList.remove('main'); $('begin').textContent = '重新出门'; }
+world.resize(); photos(); A.mute(Boolean(mem.get('mute'))); apply(); world.setTime(3, true); $('resume').hidden = !mem.get('save'); if (mem.get('save')) { $('begin').classList.add('second'); $('begin').textContent = '重新出门'; }
+$('title').hidden = false; $('hud').hidden = true;
 if (location.hostname === 'localhost' && new URLSearchParams(location.search).has('debug')) window.game = { get P() { return P; }, get S() { return S; }, get mode() { return mode; }, L, tap, keys, cam, world, begin, finish, gull, chicks, step: (n) => { for (let i = 0; i < n && mode === 'play'; i++) { t += 1 / 60; play(1 / 60); } }, frames: (n) => { for (let i = 0; i < n; i++) frame(last + 33, true); } };
-requestAnimationFrame(frame);
+world.iris = 0; requestAnimationFrame((n) => { last = n; frame(n); requestAnimationFrame(() => { $('boot').remove(); wipe = { t: 0.42, fn: null }; }); });
 online.then((yes) => { connected = yes; if (!yes) { for (const b of [$('titlePass'), ...document.querySelectorAll('[data-do=paw], [data-do=pass]')]) b.hidden = true; return; } sea = new Sea(hear); if (mode !== 'title') sea.hi(myName(), S.hat); api('notes').then((d) => d.notes.forEach(addNote), () => {}); });

@@ -1,6 +1,6 @@
 # 胖胖点灯
 
-[![灯塔重新亮起来的夜晚](docs/ending.jpg)](https://hicojuxy.github.io/punpun-lighthouse/)
+[![标题画面：皱着眉的胖胖坐在灯塔前](docs/title.jpg)](https://hicojuxy.github.io/punpun-lighthouse/)
 
 **[打开就能玩 →](https://hicojuxy.github.io/punpun-lighthouse/)**
 
@@ -16,9 +16,9 @@
 
 每座岛都要想清楚：这回该胖还是该瘦？
 
-| 爬上屋顶 | 用猫砂盆变瘦 |
+| 黄昏的猫爪湾 | 灯塔重新亮起来 |
 | :-- | :-- |
-| ![胖胖站在红屋顶上](docs/roof.jpg) | ![巨胖的胖胖挤在猫砂盆里](docs/litter.jpg) |
+| ![戴草帽的胖胖站在招财猫石像旁边](docs/bay.jpg) | ![夜里亮着灯的灯塔](docs/ending.jpg) |
 
 岛上还有老獭、螃蟹裁缝、芦花鸡、青蛙卫兵和书虫，62 条小鱼干，三只走丢的小鸡，三顶帽子，以及两座只有漂过去才到得了的小岛。每找到一罐，天色就晚一点。
 
@@ -64,14 +64,17 @@ npx wrangler deploy
 | :-- | :-- |
 | `public/js/level.js` | 地形、碰撞体、道具位置，浏览器、服务器和测试共用 |
 | `public/js/physics.js` | 胖胖的身体：跑、跳、坐、弹、漂、被风吹 |
-| `public/js/world.js`、`cat.js` | 用代码搭出来的全部模型、海面和天色 |
+| `public/js/build.js` | 造型工具：卡通材质、描边、圆角积木、把软球揉成一体的雕塑、合批 |
+| `public/js/cat.js`、`cast.js` | 胖胖、岛民和道具的造型 |
+| `public/js/nature.js` | 地面、草、树、海、云和天 |
+| `public/js/world.js`、`post.js` | 地标建筑、七档天色、泛光和调色 |
 | `public/js/audio.js` | 现场合成的音乐和音效 |
 | `server/harbor.js` | 排行榜、留言、存档、多人同步，Node 和 Cloudflare 共用 |
 | `server/ws.js` | 手写的 WebSocket 服务端 |
 
 测试里有一只机器猫，会按真实物理走完四座岛的机关，也会确认体重不对时确实过不去。
 
-造型沿用[胖胖群岛](https://punpunmaau.com/islands/)。三维渲染用 [three.js](https://threejs.org)（MIT 许可，见 `public/vendor/three-LICENSE.txt`）。
+没有用任何外部模型或贴图，画面全部由代码生成；界面里的罐头、头像和地图，是开场时给真模型拍的照片。造型沿用[胖胖群岛](https://punpunmaau.com/islands/)。三维渲染用 [three.js](https://threejs.org)（MIT 许可，见 `public/vendor/three-LICENSE.txt`）。界面字体是[站酷庆科黄油体](https://github.com/googlefonts/zcool-qingke-huangyou)（SIL OFL 1.1 许可，见 `public/font/OFL.txt`），只保留了游戏里用到的字。
 
 ---
 
