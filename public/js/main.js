@@ -16,7 +16,7 @@ const mem = { get(k) { try { return JSON.parse(localStorage.getItem(`punpun.${k}
 const fresh = () => ({ cans: [], fish: [], broken: [], chicks: [], met: {}, gate: false, gull: 0, reward: false, hat: 'none', time: 0, path: [], splits: {}, weight: 1, at: null, done: false });
 const clean = (d) => { const s = { ...fresh(), ...d }; for (const k of ['cans', 'fish', 'broken', 'chicks', 'path']) if (!Array.isArray(s[k])) s[k] = []; if (!s.met) s.met = {}; if (![1, 2, 3].includes(s.weight)) s.weight = 1; s.gull = Math.min(3, Math.max(0, s.gull | 0)); return s; };
 
-const world = new World($('view')), cat = new Cat(world.scene);
+const world = new World($('view')), cat = new Cat(world.scene, { layers: touch ? 6 : 12 });
 let S = fresh(), P = spawn(L.START), mode = 'title', t = 0, connected = false, sea = null, ghost = null;
 const cam = { yaw: Math.PI, pitch: 0.42, dist: 8.5, at: new T.Vector3(L.START.x, 2, L.START.z), hold: 0, shake: 0, near: 8.5 };
 const far = (a, b) => Math.hypot(a.x - b.x, a.z - b.z), near3 = (a, r, h = 1.6) => far(P, a) < r && Math.abs(P.y - a.y) < h;

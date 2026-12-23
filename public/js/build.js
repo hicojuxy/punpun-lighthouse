@@ -35,10 +35,23 @@ const mats = new Map(), geos = new Map();
 export function mat(c) { if (c.isMaterial) return c; if (!mats.has(c)) mats.set(c, paint({ color: c })); return mats.get(c); }
 const geo = (k, fn) => { if (!geos.has(k)) geos.set(k, fn()); return geos.get(k); };
 
+// 短毛：同一个表面往外叠十来层，越往外毛尖越细。每个顶点的 fur 决定毛长，眼鼻周围最短
+const coats = new Map();
+export function coat(m, layers) {
+  if (!coats.has(layers)) coats.set(layers, paint({ vertexColors: true }, { rim: 0.8, tweak: (s) => {
+    s.vertexShader = s.vertexShader.replace('void main() {', 'attribute float fur; varying float vh; varying vec3 vp;\nvoid main() {').replace('#include <begin_vertex>', `vh = (float(gl_InstanceID) + 1.) / ${layers}.; vp = position; vec3 transformed = position + (normal + vec3(0., -.45, -.35) * vh) * fur * .036 * vh;`);
+    s.fragmentShader = s.fragmentShader.replace('void main() {', `varying float vh; varying vec3 vp;
+    vec3 h3(vec3 p){ return fract(sin(vec3(dot(p, vec3(127.1, 311.7, 74.7)), dot(p, vec3(269.5, 183.3, 246.1)), dot(p, vec3(113.5, 271.9, 124.6)))) * 43758.5); }
+    void main() { vec3 q = vp * 62., i = floor(q), r = h3(i); if (vh > .35 + r.x * .65 || length(fract(q) - .5 - (r - .5) * .3) > .66 - .42 * vh) discard;`).replace('#include <color_fragment>', '#include <color_fragment>\n diffuseColor.rgb *= mix(.86, 1.07, vh) * (.95 + .1 * r.y);');
+  } }));
+  const k = new T.InstancedMesh(m.geometry, coats.get(layers), layers); k.userData.noInk = true; k.receiveShadow = true; k.castShadow = false; k.frustumCulled = false; m.add(k); return k;
+}
+
 // 角色外面的一圈描线：把背面沿法线撑开
-const inkMat = new T.ShaderMaterial({ side: T.BackSide, fog: true, uniforms: T.UniformsUtils.merge([T.UniformsLib.fog, { color: { value: new T.Color(0x4a2436) } }]),
-  vertexShader: `#include <fog_pars_vertex>
-  void main(){ vec4 mvPosition = modelViewMatrix * vec4(position, 1.); vec4 c = projectionMatrix * mvPosition; vec3 n = normalize(normalMatrix * normal);
+const inkOf = (c) => new T.ShaderMaterial({ side: T.BackSide, fog: true, uniforms: T.UniformsUtils.merge([T.UniformsLib.fog, { color: { value: new T.Color(c) } }]),
+  vertexShader: `attribute float fur;
+  #include <fog_pars_vertex>
+  void main(){ vec4 mvPosition = modelViewMatrix * vec4(position + normal * fur * .031, 1.); vec4 c = projectionMatrix * mvPosition; vec3 n = normalize(normalMatrix * normal);
     vec2 d = normalize((projectionMatrix * vec4(n, 0.)).xy + 1e-5); c.xy += d * .0042 * clamp(c.w, 1.5, 9.) * vec2(projectionMatrix[0][0] / projectionMatrix[1][1], 1.); c.z += .0006 * c.w; gl_Position = c;
     #include <fog_vertex>
   }`,
@@ -48,9 +61,10 @@ const inkMat = new T.ShaderMaterial({ side: T.BackSide, fog: true, uniforms: T.U
     #include <colorspace_fragment>
     #include <fog_fragment>
   }` });
+const inkMat = inkOf(0x4a2436), inkFur = inkOf(0x7a4a3a);
 export function outline(root) {
   const list = []; root.traverse((o) => { if (o.isMesh && !o.userData.noInk && !o.material.transparent) list.push(o); });
-  for (const m of list) { const k = new T.Mesh(m.geometry, inkMat); k.userData.ink = true; k.castShadow = k.receiveShadow = false; m.add(k); }
+  for (const m of list) { const k = new T.Mesh(m.geometry, m.geometry.attributes.fur ? inkFur : inkMat); k.userData.ink = true; k.castShadow = k.receiveShadow = false; m.add(k); }
   return root;
 }
 
@@ -70,6 +84,8 @@ function rounded(w, h, d) { // 四条棱都倒了圆角，法线平滑，受光�
 }
 export function box(p, c, x, y, z, w, h, d) { [w, h, d] = [w, h, d].map(r3); return mesh(p, geo(`x${w},${h},${d}`, () => rounded(w, h, d)), c, x, y, z); }
 export function ball(p, c, x, y, z, w, h = w, d = w) { const s = Math.max(w, h, d), q = s > 0.9 ? 24 : s > 0.3 ? 16 : s > 0.1 ? 10 : 7; const m = mesh(p, geo(`b${q}`, () => new T.SphereGeometry(1, q, Math.ceil(q * 0.62))), c, x, y, z); m.scale.set(w, h, d); return m; }
+const orb = new T.SphereGeometry(1, 28, 18);
+export function bead(p, c, x, y, z, w, h = w, d = w) { const m = mesh(p, orb, c, x, y, z); m.scale.set(w, h, d); return m; }
 export function cyl(p, c, x, y, z, top, bottom, h, n = 16) {
   n = n < 7 ? n : Math.max(top, bottom) > 0.9 ? Math.max(28, n) : Math.max(top, bottom) > 0.3 ? 18 : 8; top = r3(top); bottom = r3(bottom); h = r3(h);
   return mesh(p, geo(`c${top},${bottom},${h},${n}`, () => {
@@ -118,7 +134,7 @@ export function batch(root, material = skin, zones = [{ x: 0, z: 0 }]) {
 
 // ---- 雕塑 ----
 // 每个零件是椭球（r 为三轴半径）或两头粗细不同的胶囊（a→b）。相邻零件按 k 揉到一起，再用 surface nets 取出表面
-export function sculpt(parts, { cell = 0.04, color } = {}) {
+export function sculpt(parts, { cell = 0.04, color, fur } = {}) {
   const S = parts.map((q) => ({ k: 0.08, ...q, col: new T.Color(q.c), inv: q.rot ? new T.Matrix3().setFromMatrix4(new T.Matrix4().makeRotationFromEuler(new T.Euler(...q.rot))).transpose().elements : null }));
   const one = (q, x, y, z) => {
     if (q.a) { const [ax, ay, az] = q.a, bx = q.b[0] - ax, by = q.b[1] - ay, bz = q.b[2] - az, px = x - ax, py = y - ay, pz = z - az, t = Math.max(0, Math.min(1, (px * bx + py * by + pz * bz) / (bx * bx + by * by + bz * bz))); return Math.hypot(px - bx * t, py - by * t, pz - bz * t) - (q.r[0] + (q.r[1] - q.r[0]) * t); }
@@ -130,14 +146,14 @@ export function sculpt(parts, { cell = 0.04, color } = {}) {
   for (const q of S) { if (q.cut) continue; const pts = q.a ? [[q.a, q.r[0]], [q.b, q.r[1]]] : [[q.p, q.inv ? Math.max(...q.r) : q.r]]; for (const [p, r] of pts) for (let k = 0; k < 3; k++) { const e = (r.length ? r[k] : r) + cell * 2 + 0.02; lo[k] = Math.min(lo[k], p[k] - e); hi[k] = Math.max(hi[k], p[k] + e); } }
   const n = lo.map((v, k) => Math.ceil((hi[k] - v) / cell) + 1), at = (i, j, k) => i + n[0] * (j + n[1] * k), F = new Float32Array(n[0] * n[1] * n[2]);
   for (let k = 0; k < n[2]; k++) for (let j = 0; j < n[1]; j++) for (let i = 0; i < n[0]; i++) F[at(i, j, k)] = field(lo[0] + i * cell, lo[1] + j * cell, lo[2] + k * cell);
-  const id = new Int32Array(F.length).fill(-1), P = [], N = [], K = [], I = [], E = [[0, 1], [2, 3], [4, 5], [6, 7], [0, 2], [1, 3], [4, 6], [5, 7], [0, 4], [1, 5], [2, 6], [3, 7]], col = new T.Color(), e = cell * 0.5;
+  const id = new Int32Array(F.length).fill(-1), P = [], N = [], K = [], I = [], W = [], E = [[0, 1], [2, 3], [4, 5], [6, 7], [0, 2], [1, 3], [4, 6], [5, 7], [0, 4], [1, 5], [2, 6], [3, 7]], col = new T.Color(), e = cell * 0.5;
   for (let k = 0; k < n[2] - 1; k++) for (let j = 0; j < n[1] - 1; j++) for (let i = 0; i < n[0] - 1; i++) {
     const v = []; let m = 0; for (let q = 0; q < 8; q++) { v[q] = F[at(i + (q & 1), j + ((q >> 1) & 1), k + (q >> 2))]; if (v[q] < 0) m |= 1 << q; }
     if (m === 0 || m === 255) continue; let x = 0, y = 0, z = 0, c = 0;
     for (const [a, b] of E) if (v[a] < 0 !== v[b] < 0) { const t = v[a] / (v[a] - v[b]); x += (a & 1) + ((b & 1) - (a & 1)) * t; y += ((a >> 1) & 1) + (((b >> 1) & 1) - ((a >> 1) & 1)) * t; z += (a >> 2) + ((b >> 2) - (a >> 2)) * t; c++; }
     x = lo[0] + (i + x / c) * cell; y = lo[1] + (j + y / c) * cell; z = lo[2] + (k + z / c) * cell; id[at(i, j, k)] = P.length / 3; P.push(x, y, z);
     const gx = field(x + e, y, z) - field(x - e, y, z), gy = field(x, y + e, z) - field(x, y - e, z), gz = field(x, y, z + e) - field(x, y, z - e), l = Math.hypot(gx, gy, gz) || 1; N.push(gx / l, gy / l, gz / l);
-    let near = 9, own = S[0]; for (const q of S) { if (q.cut) continue; const d = one(q, x, y, z); if (d < near) { near = d; own = q; } } col.copy(own.col); if (color) { let r = 0, g = 0, b = 0; for (const [ox, oy, oz] of [[1, 1, 0], [-1, 0, 1], [0, -1, -1], [1, 0, -1], [-1, 1, 0]]) { const w = color(x + ox * e * 0.8, y + oy * e * 0.8, z + oz * e * 0.8, own); w != null ? col.set(w) : col.copy(own.col); r += col.r; g += col.g; b += col.b; } K.push(r / 5, g / 5, b / 5); } else K.push(col.r, col.g, col.b);
+    if (fur) W.push(fur(x, y, z)); let near = 9, own = S[0]; for (const q of S) { if (q.cut) continue; const d = one(q, x, y, z); if (d < near) { near = d; own = q; } } col.copy(own.col); if (color) { let r = 0, g = 0, b = 0; for (const [ox, oy, oz] of [[1, 1, 0], [-1, 0, 1], [0, -1, -1], [1, 0, -1], [-1, 1, 0]]) { const w = color(x + ox * e * 0.8, y + oy * e * 0.8, z + oz * e * 0.8, own); w != null ? col.set(w) : col.copy(own.col); r += col.r; g += col.g; b += col.b; } K.push(r / 5, g / 5, b / 5); } else K.push(col.r, col.g, col.b);
   }
   const quad = (a, b, c, d, f) => (f ? I.push(a, b, c, a, c, d) : I.push(a, c, b, a, d, c));
   for (let k = 1; k < n[2] - 1; k++) for (let j = 1; j < n[1] - 1; j++) for (let i = 1; i < n[0] - 1; i++) {
@@ -146,7 +162,7 @@ export function sculpt(parts, { cell = 0.04, color } = {}) {
     if (v !== F[at(i, j + 1, k)] < 0) quad(id[at(i - 1, j, k - 1)], id[at(i - 1, j, k)], id[at(i, j, k)], id[at(i, j, k - 1)], v);
     if (v !== F[at(i, j, k + 1)] < 0) quad(id[at(i - 1, j - 1, k)], id[at(i, j - 1, k)], id[at(i, j, k)], id[at(i - 1, j, k)], v);
   }
-  const g = new T.BufferGeometry(); g.setAttribute('position', new T.Float32BufferAttribute(P, 3)); g.setAttribute('normal', new T.Float32BufferAttribute(N, 3)); g.setAttribute('color', new T.Float32BufferAttribute(K, 3)); g.setIndex(I); return g;
+  const g = new T.BufferGeometry(); g.setAttribute('position', new T.Float32BufferAttribute(P, 3)); g.setAttribute('normal', new T.Float32BufferAttribute(N, 3)); g.setAttribute('color', new T.Float32BufferAttribute(K, 3)); g.setIndex(I); if (fur) g.setAttribute('fur', new T.Float32BufferAttribute(W, 1)); return g;
 }
 export const clay = (p, key, parts, opt, x = 0, y = 0, z = 0) => mesh(p, geo(`s${key}`, () => sculpt(parts(), opt)), skin, x, y, z);
 
