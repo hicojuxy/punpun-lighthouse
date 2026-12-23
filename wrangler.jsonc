@@ -2,6 +2,9 @@
   "name": "punpun-lighthouse",
   "main": "server/cloudflare.js",
   "compatibility_date": "2026-10-01",
+  // 换成你自己的域名，或删掉下面两行改用 workers.dev 地址
+  "workers_dev": false,
+  "routes": [{ "pattern": "punpun.punpunmaau.com", "custom_domain": true }],
   "assets": { "directory": "./public" },
   "durable_objects": { "bindings": [{ "name": "HARBOR", "class_name": "HarborObject" }] },
   "migrations": [{ "tag": "v1", "new_sqlite_classes": ["HarborObject"] }]
