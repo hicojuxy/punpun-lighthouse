@@ -14,9 +14,17 @@ jobs:
         with:
           node-version: 24
       - run: npm test
-  pages:
+  pack:
     if: github.event_name == 'push'
-    needs: test
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/upload-pages-artifact@v3
+        with:
+          path: public
+  # 和打包分开：刚传完的包要过几秒才查得到，紧接着发布会失败
+  pages:
+    needs: [test, pack]
     runs-on: ubuntu-latest
     permissions:
       pages: write
@@ -25,9 +33,5 @@ jobs:
       name: github-pages
       url: ${{ steps.deploy.outputs.page_url }}
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/upload-pages-artifact@v3
-        with:
-          path: public
       - id: deploy
         uses: actions/deploy-pages@v4
