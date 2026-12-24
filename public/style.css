@@ -157,3 +157,4 @@ a.big { text-decoration: none; justify-self: start; } #sheetBody a.big { min-hei
 }
 @media (pointer: coarse) and (orientation: landscape) { #chartPins p { right: auto; left: calc(100% + 18px); top: 62px; } }
 @media (pointer: coarse) and (orientation: landscape) { #stamps figure { width: 32px; } #stamps img { width: 32px; height: 28px; } #goal { left: calc(50% + 62px); max-width: 44vw; } #todo li:nth-child(n + 2) { display: none; } #hud ~ #pad [data-key=run], #hud.far ~ #pad [data-key=run] { left: 134px; bottom: 96px; width: 50px; height: 50px; font-size: 21px; } }
+.boxed :is(#hud, #pad) { left: 0; right: 0; }
