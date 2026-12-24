@@ -185,6 +185,15 @@ $('resume').onclick = () => enter(() => begin(mem.get('save'))); $('titleRanks')
 $('titleFar').onclick = () => { const s = mem.get('save'); if (s && !s.done && !$('titleFar').dataset.sure) { $('titleFar').dataset.sure = 1; $('titleFar').querySelector('span').textContent = '会跳过第一章，再点确定'; return; } enter(() => { ghost = null; begin(s?.done ? s : { ...(s ?? {}), cans: L.CANS.map((c) => c.id), gate: true, gull: 3, done: true, at: null, weight: 1, met: { ...(s?.met ?? {}), otter: true } }); save(); hint('去码头边上，找那只戴红帽子的燕子', 6); }); };
 $('endStay').onclick = () => { mode = 'play'; adv.apply(); hint('码头边来了只戴红帽子的燕子，去找它聊聊', 7); $('ending').hidden = true; $('hud').hidden = false; $('pad').hidden = !touch; };
 
+// ---- 手机横屏 ----
+const upright = matchMedia('(orientation: portrait)'); let stay = false;
+async function sideways() { // 全屏以后才准锁方向；苹果手机不让网页锁，只能请人自己转
+  if (!touch) return true; try { if (!document.fullscreenElement) await document.documentElement.requestFullscreen?.({ navigationUI: 'hide' }); } catch { /* 不给全屏就算了 */ } try { await screen.orientation.lock('landscape'); return true; } catch { return !upright.matches; }
+}
+function posture() { const show = touch && upright.matches && !stay; if ($('turn').hidden === !show) return; $('turn').hidden = !show; if (show) { stick.x = stick.z = 0; keys.clear(); } }
+$('turnGo').onclick = async () => { if (await sideways()) return setTimeout(posture, 300); $('turnTip').textContent = '这台手机不让网页自己转。把手机横过来就行；没反应的话，从屏幕顶上往下划，关掉“竖屏锁定”（方向锁定）再转。'; $('turnGo').textContent = '再试一次'; };
+$('turnNo').onclick = () => { stay = true; posture(); };
+upright.addEventListener('change', posture); if (touch) for (const id of ['begin', 'resume', 'titleFar', 'endAgain']) $(id).addEventListener('click', () => { if (!stay) sideways(); });
 // ---- 本地版 ----
 let setup = null; addEventListener('beforeinstallprompt', (e) => { e.preventDefault(); setup = e; });
 if ('serviceWorker' in navigator && !local && location.hostname !== 'localhost') navigator.serviceWorker.register('sw.js').catch(() => {});
@@ -392,7 +401,7 @@ function camera(dt) {
 let last = 0, bank = 0, ticks = 0, tickAt = 0;
 function frame(now, manual) {
   if (!manual && (++ticks, now - tickAt > 500)) { fps = Math.round((ticks * 1000) / (now - tickAt)); ticks = 0; tickAt = now; }
-  const dt = Math.min(0.1, Math.max(0, (now - last) / 1000)); last = now; const frozen = Boolean(document.querySelector('dialog[open]'));
+  const dt = Math.min(0.1, Math.max(0, (now - last) / 1000)); last = now; const frozen = Boolean(document.querySelector('dialog[open]')) || !$('turn').hidden;
   if (!frozen) { t += dt;
     if (mode === 'end' && finale && t - endAt > 6.5) { finale(); finale = null; }
     if (mode === 'play') { bank += dt; while (bank >= 1 / 60 && mode === 'play') { bank -= 1 / 60; play(1 / 60); } }
@@ -408,9 +417,9 @@ function frame(now, manual) {
 }
 const adv = adventure({ world, cat, cam, el, touch, hint, enter, say, banner, lampRow, growth, toast, ask, shop, portrait, save, hud, meow: () => meow(P.weight), get S() { return S; }, get P() { return P; }, get t() { return t; }, get mode() { return mode; }, set mode(m) { mode = m; if (m === 'play') $('pad').hidden = !touch; else if (m === 'show') $('pad').hidden = true; }, tapForm: (i) => { tap.form = i; }, epilogue: () => say('夜里', ENDING, () => { banner('灯都亮了', '谢谢你陪胖胖走到这儿'); hint('现在飞多久都不会累了', 6); }, 'cat') });
 $('skill').onclick = () => { tap.skill = true; }; $('burst').onclick = () => { tap.burst = true; };
-addEventListener('resize', () => world.resize()); addEventListener('pagehide', save);
+addEventListener('resize', () => { world.resize(); setTimeout(() => world.resize(), 350); }); addEventListener('pagehide', save);
 useGfx(); photos(); A.mute(Boolean(mem.get('mute'))); apply(); world.setTime(3, true); $('resume').hidden = !mem.get('save'); if (mem.get('save')?.done) $('titleFar').hidden = true; if (mem.get('save')) { $('begin').classList.add('second'); $('begin').textContent = '重新出门'; }
-$('title').hidden = false; $('hud').hidden = true;
+$('title').hidden = false; $('hud').hidden = true; posture();
 if (location.hostname === 'localhost' && new URLSearchParams(location.search).has('debug')) window.game = { get P() { return P; }, get S() { return S; }, get mode() { return mode; }, L, tap, keys, cam, world, adv, cat, trail, begin, finish, gull, chicks, step: (n) => { for (let i = 0; i < n && mode === 'play'; i++) { t += 1 / 60; play(1 / 60); } }, frames: (n) => { for (let i = 0; i < n; i++) frame(last + 33, true); } };
 world.iris = 0; requestAnimationFrame((n) => { last = n; frame(n); requestAnimationFrame(() => { $('boot').remove(); wipe = { t: 0.42, fn: null }; }); });
 online.then((yes) => { connected = yes; if (!yes) { for (const b of [$('titlePass'), ...document.querySelectorAll('[data-do=paw], [data-do=pass]')]) b.hidden = true; return; } sea = new Sea(hear); if (mode !== 'title') sea.hi(myName(), S.hat); api('notes').then((d) => d.notes.forEach(addNote), () => {}); });

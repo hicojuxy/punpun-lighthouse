@@ -6,7 +6,7 @@
 
 一款在浏览器里玩的 3D 开放海岛冒险。昨晚一阵大风，灯塔灭了。你扮演胖胖猫，先找回五罐月光罐头点亮灯塔，再张开一块桌布飞向远海，点亮另外五座灯，把迷路的云鲸领回家。
 
-也有[单文件的 Windows 版](https://punpun.punpunmaau.com/download/PunpunLighthouse.exe)；手机和 Mac 可以把网页装成应用，断网也能玩。
+手机默认横屏玩。也有[单文件的 Windows 版](https://punpun.punpunmaau.com/download/PunpunLighthouse.exe)；手机和 Mac 可以把网页装成应用，断网也能玩。
 
 ## 体重就是能力
 
