@@ -190,7 +190,8 @@ const upright = matchMedia('(orientation: portrait)'); let stay = false;
 async function sideways() { // 全屏以后才准锁方向；苹果手机不让网页锁，只能请人自己转
   if (!touch) return true; try { if (!document.fullscreenElement) await document.documentElement.requestFullscreen?.({ navigationUI: 'hide' }); } catch { /* 不给全屏就算了 */ } try { await screen.orientation.lock('landscape'); return true; } catch { return !upright.matches; }
 }
-function posture() { const show = touch && upright.matches && !stay; if ($('turn').hidden === !show) return; $('turn').hidden = !show; if (show) { stick.x = stick.z = 0; keys.clear(); } }
+function posture() { // 浏览器自己已经让开刘海时，界面别再让一次
+  document.documentElement.classList.toggle('boxed', touch && !upright.matches && innerWidth < Math.max(screen.width, screen.height) - 30); const show = touch && upright.matches && !stay; if ($('turn').hidden === !show) return; $('turn').hidden = !show; if (show) { stick.x = stick.z = 0; keys.clear(); } }
 $('turnGo').onclick = async () => { if (await sideways()) return setTimeout(posture, 300); $('turnTip').textContent = '这台手机不让网页自己转。把手机横过来就行；没反应的话，从屏幕顶上往下划，关掉“竖屏锁定”（方向锁定）再转。'; $('turnGo').textContent = '再试一次'; };
 $('turnNo').onclick = () => { stay = true; posture(); };
 upright.addEventListener('change', posture); if (touch) for (const id of ['begin', 'resume', 'titleFar', 'endAgain']) $(id).addEventListener('click', () => { if (!stay) sideways(); });
@@ -201,7 +202,7 @@ $('titleApp').hidden = local || matchMedia('(display-mode: standalone), (display
   const kids = [note('装好以后像普通游戏一样从图标打开，断网也能玩。存档跟着各自的版本走，用护照可以搬。')];
   if (setup) kids.push(el('button', { className: 'big', textContent: touch ? '装到手机桌面' : '装成应用', onclick: () => { setup.prompt(); setup = null; $('sheet').close(); } }));
   if (/Windows/.test(navigator.userAgent)) kids.push(el('a', { className: 'big', href: 'download/PunpunLighthouse.exe', download: '胖胖点灯.exe', textContent: '下载 Windows 版' }), note('一个文件，不用安装，双击就玩。它没有买签名证书，Windows 可能拦一下，点“更多信息”再点“仍要运行”。'));
-  if (!setup && touch) kids.push(note(/iPhone|iPad/.test(navigator.userAgent) ? '在 Safari 里点底下的分享按钮，选“添加到主屏幕”。' : '点浏览器右上角的菜单，选“添加到主屏幕”或“安装应用”。')); else if (!setup) kids.push(note('也可以在 Chrome 或 Edge 的地址栏右边点安装图标，装成应用。')); sheet('装到自己设备上', ...kids);
+  if (!setup && touch) kids.push(note(/iPhone|iPad/.test(navigator.userAgent) ? '点浏览器的分享按钮（方框里一个向上的箭头），选“添加到主屏幕”。以后从桌面图标打开，就没有上面那条地址栏了。' : '点浏览器右上角的菜单，选“添加到主屏幕”或“安装应用”。')); else if (!setup) kids.push(note('也可以在 Chrome 或 Edge 的地址栏右边点安装图标，装成应用。')); sheet('装到自己设备上', ...kids);
 };
 let base = null; const picture = (src) => Object.assign(new Image(), { src });
 function chart() { // 底图是从正上方给真场景拍的一张照片
