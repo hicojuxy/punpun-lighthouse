@@ -1,5 +1,5 @@
 // 造型工具箱：手绘质感的材质、圆角积木、雕塑（把一堆软球揉成一个整体）、合批
-import * as T from '../vendor/three.module.js';
+import * as T from '../vendor/three-0.187.0/three.module.js';
 export { T };
 export const C = { ink: 0x2c2440, white: 0xfff8ec, cream: 0xffecc4, plaster: 0xfbe6c4, red: 0xf0532d, tile: 0xe2583a, tile2: 0xc9432f, blue: 0x2f6f9f, navy: 0x274067, teal: 0x2b9a8f, leaf: 0x5fae4e, wood: 0xa9673c, wood2: 0xc98a52, wood3: 0x7d4a30, honey: 0xffbf3f, rock: 0x8d93a3, rock2: 0xb3b6bd, sand: 0xffdfa6, stone: 0xe9cf9f, stone2: 0xd9b98a, fur: 0xf0a660, stripe: 0xcf7a3a, pink: 0xf6a596, amber: 0xf2a01e, moon: 0xffe27a };
 

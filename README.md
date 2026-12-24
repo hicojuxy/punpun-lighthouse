@@ -1,8 +1,8 @@
 # 胖胖点灯
 
-[![标题画面：皱着眉的胖胖坐在灯塔前](docs/title.jpg)](https://hicojuxy.github.io/punpun-lighthouse/)
+[![标题画面：皱着眉的胖胖坐在灯塔前](docs/title.jpg)](https://punpun.punpunmaau.com/)
 
-**[打开就能玩 →](https://hicojuxy.github.io/punpun-lighthouse/)**
+**[打开就能玩 →](https://punpun.punpunmaau.com/)**
 
 一款在浏览器里玩的 3D 冒险游戏。昨晚一阵大风，灯塔灭了。你扮演胖胖猫，走遍五座岛，找回五罐月光罐头，赶在天黑前把灯点亮。
 
@@ -51,11 +51,11 @@
 - **爪印留言**：用词表拼一句话留在脚下，别人路过能看到、能点赞。
 - **胖胖护照**：用 12 位护照号换设备接着玩。
 
-在线版的页面放在 GitHub Pages，后端跑在 Cloudflare Workers。连不上后端时自动变成单机：剧情、存档、和自己的影子赛跑照常可用。Pages 版的后端地址写在 `public/index.html` 的 `<meta name="api">` 里，自己运行时用页面所在的服务器。
+在线版的页面和后端都从 Cloudflare Workers 的同一个域名发出，页面内容取自本仓库的 GitHub Pages，推送后几分钟内自动更新。也可以直接打开 [GitHub Pages 版](https://hicojuxy.github.io/punpun-lighthouse/)，但国内有些网络连不上它；两个地址的存档各存各的，用护照可以搬过去。连不上后端时自动变成单机：剧情、存档、和自己的影子赛跑照常可用。Pages 版的后端地址写在 `public/index.html` 的 `<meta name="api">` 里，自己运行时用页面所在的服务器。
 
 ## 运行
 
-需要 Node.js 22.13 以上，不用安装依赖，也不用构建。
+需要 Node.js 22.15 以上，不用安装依赖，也不用构建。
 
 ```sh
 npm start        # http://127.0.0.1:8788
