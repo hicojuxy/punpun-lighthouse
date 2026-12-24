@@ -221,3 +221,5 @@ export const TREES = [];
     post(x, z, 0.32, 0, ground(x, z) + 1.6 * size);
   }
 }
+// 桥两边的绳栏杆：走路撞上会被挡住，想下去得自己跳
+for (const b of PLANKS) for (const q of [-1, 1]) box(b.x + Math.cos(b.yaw) * q * 1.32, b.z - Math.sin(b.yaw) * q * 1.32, 0.05, 0.56, b.y1 - 0.4, b.y1 + 0.72, { yaw: b.yaw, rail: true });

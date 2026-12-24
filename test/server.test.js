@@ -27,7 +27,7 @@ test('成绩：合法的上榜，动过手脚的不收', async (t) => {
   assert.equal((await call('GET', '/api/runs')).runs.length, 1);
   assert.deepEqual((await call('GET', `/api/runs/${a.id}`)).path, good.path);
   const bad = async (change, why) => { const r = await call('POST', '/api/runs', { ...good, ...change }); assert.equal(r.status, 422, why); };
-  await bad({ time: good.time / 2 }, '改用时'); await bad(fakeRun(6), '超速'); await bad({ splits: { ...good.splits, roof: undefined } }, '少一罐');
+  await bad({ time: good.time / 2 }, '改用时'); await bad(fakeRun(8), '超速'); await bad({ splits: { ...good.splits, roof: undefined } }, '少一罐');
   await bad({ splits: { ...good.splits, books: 5 } }, '没到书堆'); await bad({ path: good.path.map((v, i) => (i % 5 === 4 ? 1 : v)) }, '瘦着过大风'); await bad({ path: 'x' }, '格式');
   await bad({ path: good.path.slice(0, 50), time: 61 }, '半条');
   assert.equal((await call('POST', '/api/runs', { ...good, name: '<b>' })).status, 400);

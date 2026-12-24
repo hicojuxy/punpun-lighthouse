@@ -70,7 +70,7 @@ export function step(p, input, dt) {
     }
     if (p.grounded || p.floating) p.gliding = false;
     const [sx, sz, st] = p.grounded && !p.on ? slope(p.x, p.z) : [0, 0, 0], v = Math.hypot(p.vx, p.vz), down = st > 0.01 ? -(p.vx * sx + p.vz * sz) / st : 0;
-    if (!p.sliding && input.run && p.grounded && !p.floating && st > 0.3 && down > 2.5) { p.sliding = true; events.push('slide'); } else if (p.sliding && (!input.run || p.floating || p.gliding || (p.grounded && v < 4.5 && st < 0.25))) p.sliding = false;
+    if (!p.sliding && able.glide !== undefined && input.run && p.grounded && !p.floating && st > 0.3 && down > 2.5) { p.sliding = true; events.push('slide'); } else if (p.sliding && (!input.run || p.floating || p.gliding || (p.grounded && v < 4.5 && st < 0.25))) p.sliding = false;
     if (p.sliding && p.grounded) { p.vx -= (sx * 17) * dt; p.vz -= (sz * 17) * dt; }
   }
   p.want = input.jump ? 0.13 : Math.max(0, p.want - dt);
@@ -80,7 +80,7 @@ export function step(p, input, dt) {
     p.slam += dt; p.vx = p.vz = 0; p.vy = p.slam < 0.18 ? 1 : -26;
   } else {
     let speed = p.floating ? 3 : SPEED[w], k = 1 - Math.exp(-dt * (p.grounded ? 14 : 5));
-    if (able && p.gliding) { speed = p.form === 'wind' ? 12.5 : 9.8 - w * 0.4; k = 1 - Math.exp(-dt * 2.2); } else if (able) { p.dashing = Boolean(input.run && push > 0.1 && !p.spent && !p.floating); if (p.dashing) { speed *= p.on?.ice ? 1.8 : 1.6; if (p.grounded && !p.sliding) tire(11); } if (!p.grounded) k = 1 - Math.exp(-dt * 2.6); else if (p.on?.ice) k = 1 - Math.exp(-dt * 4); }
+    if (able && p.gliding) { speed = p.form === 'wind' ? 12.5 : 9.8 - w * 0.4; k = 1 - Math.exp(-dt * 2.2); } else if (able) { p.dashing = Boolean(input.run && push > 0.1 && !p.spent && !p.floating && !p.windy); if (p.dashing) { speed *= p.on?.ice ? 1.8 : 1.6; if (p.grounded && !p.sliding) tire(able.glide === undefined ? 14 : 11); } if (!p.grounded) k = 1 - Math.exp(-dt * (able.glide === undefined ? 5 : 2.6)); else if (p.on?.ice) k = 1 - Math.exp(-dt * 4); }
     if (p.daze > 0) { p.vx *= Math.exp(-dt * 3); p.vz *= Math.exp(-dt * 3); }
     else if (p.sliding) { // 肚皮滑：坡给速度，摇杆只管拐弯
       const v = Math.hypot(p.vx, p.vz) || 1, tx = p.vx / v, tz = p.vz / v, side = input.x * -tz + input.z * tx, turn = side * 2.1 * dt, c = Math.cos(turn), n = Math.sin(turn), q = Math.min(19, v) * Math.exp(-dt * (p.on ? 0.9 : 0.35)); p.vx = (tx * c - tz * n) * q; p.vz = (tz * c + tx * n) * q; p.yaw = Math.atan2(p.vx, p.vz);

@@ -20,7 +20,7 @@ export function checkRun({ time, path, splits, fish } = {}) {
   for (let i = 1; i < n; i++) {
     const d = far(p(i), p(i - 1));
     if (![1, 2, 3].includes(p(i).w) || d > 12 || p(i).y - p(i - 1).y > 13) return '路线断开了';
-    if (d > 7.4 * TICK + 0.4) hops++; // 落水回岸会瞬移，但不会一直瞬移
+    if (d > 12 * TICK + 0.1) hops++; // 冲刺每秒 11.5 米；落水回岸会瞬移，但不会一直瞬移
   }
   if (hops > 3 + n * 0.03) return '跑得太快了';
   for (const c of CANS) {

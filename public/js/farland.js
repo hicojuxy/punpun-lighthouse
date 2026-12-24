@@ -43,7 +43,7 @@ export class FarLand {
   seal(g, m = skin) { batch(g, m); g.traverse((o) => { if (o.isMesh && o.material === m) o.userData.trace = true; }); }
   common(id, still) { // 每座岛都有的：灯、石碑、石龛、机关
     this.lamps ??= {}; this.ways ??= {}; this.shrines ??= {}; this.tasks ??= {};
-    const l = F.lamp[id]; if (l) this.lamps[id] = K.lampTower(this.root, still, l); const w = F.WAYS.find((q) => q.id === id); if (w) this.ways[id] = K.stone(this.root, still, w); if (id === 'flute') this.ways.hub = K.stone(this.root, group(this.root), F.WAYS[0]);
+    const l = F.lamp[id]; if (l) this.lamps[id] = K.lampTower(this.root, still, l); const w = F.WAYS.find((q) => q.id === id); if (w) this.ways[id] = K.stone(this.root, still, w); if (id === 'flute') this.ways.hub = K.stone(this.root, (this.hub = group(this.root)), F.WAYS[0]);
     for (const s of F.SHRINES) if (s.isle === id) this.shrines[s.id] = K.shrine(this.root, still, s, { wind: 0x5fe0a8, fire: 0xff7a34, ice: 0x7fd4ff, bolt: 0xb48bff }[s.id]); if (F.TASKS[id]) this.tasks[id] = F.TASKS[id].at.map((q) => K.task[id](this.root, still, q));
   }
 

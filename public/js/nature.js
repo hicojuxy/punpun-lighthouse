@@ -40,7 +40,7 @@ export function bake() {
   return { tex, color: (x, z, c) => { const o = (Math.min(M - 1, Math.max(0, Math.floor((z / S + 0.5) * M))) * M + Math.min(M - 1, Math.max(0, Math.floor((x / S + 0.5) * M)))) * 4; return c.setRGB(img[o] / 255, img[o + 1] / 255, img[o + 2] / 255, T.SRGBColorSpace); }, meadow: (x, z) => meadow[Math.floor((z / S + 0.5) * M) * M + Math.floor((x / S + 0.5) * M)] ?? 0 };
 }
 const clear = [...L.LITTERS.map((o) => [o.x, o.z, 1.35]), ...L.TREATS.map((o) => [o.x, o.z, 0.8]), ...L.NPCS.map((o) => [o.x, o.z, 0.8]), [L.NPCS[1].x + 1.2, L.NPCS[1].z + 1.5, 1.3], [L.PLATE.x, L.PLATE.z, 1.9], ...L.BREAKABLES.map((o) => [o.x, o.z, o.r + 0.2])];
-const cells = new Map(); for (const s of L.solids) { if (s.plank) continue; const r = (s.r ?? Math.hypot(s.hx, s.hz)) + 1.2; for (let i = Math.floor((s.x - r) / 4); i <= Math.floor((s.x + r) / 4); i++) for (let j = Math.floor((s.z - r) / 4); j <= Math.floor((s.z + r) / 4); j++) { const k = i * 99 + j; if (!cells.has(k)) cells.set(k, []); cells.get(k).push(s); } }
+const cells = new Map(); for (const s of L.solids) { if (s.plank || s.rail) continue; const r = (s.r ?? Math.hypot(s.hx, s.hz)) + 1.2; for (let i = Math.floor((s.x - r) / 4); i <= Math.floor((s.x + r) / 4); i++) for (let j = Math.floor((s.z - r) / 4); j <= Math.floor((s.z + r) / 4); j++) { const k = i * 99 + j; if (!cells.has(k)) cells.set(k, []); cells.get(k).push(s); } }
 const near = (x, z) => cells.get(Math.floor(x / 4) * 99 + Math.floor(z / 4)) ?? [];
 
 export function terrain(scene, tex) {
