@@ -149,7 +149,7 @@ function gfxSheet() {
   const top = $('sheet').scrollTop; sheet('画质', el('div', { className: 'tiers' }, ...Object.entries(TIERS).map(([k, t]) => press(el('button', { onclick: () => useGfx({ tier: k, set: {} }) }, t.name, el('span', { textContent: t.note })), q.tier === k && !q.custom))), el('p', { className: 'now', id: 'gfxNow' }), el('div', { className: 'dial' }, ...rows.flatMap(([a, b]) => [el('b', { textContent: a }), b]))); $('sheet').scrollTop = top; gfxNow();
 }
 function gfxNow() { const n = $('gfxNow'), v = $('view'); if (n) n.textContent = `正在画 ${v.width} × ${v.height}，每秒 ${fps} 帧。${gfxNote || (settle(gfx, home).size === 'auto' ? '分辨率设为自动时，卡了会自己降低清晰度。' : '分辨率已固定，卡了不会自动降。')}`; }
-setInterval(() => { if (!$('fps').hidden) $('fps').textContent = `${fps} 帧　${$('view').width} × ${$('view').height}`; if ($('sheet').open) gfxNow(); }, 500);
+let shape = ''; setInterval(() => { posture(); const now_ = `${innerWidth}x${innerHeight}`; if (shape && shape !== now_) world.resize(); shape = now_; if (!$('fps').hidden) $('fps').textContent = `${fps} 帧　${$('view').width} × ${$('view').height}`; if ($('sheet').open) gfxNow(); }, 500);
 
 let phrase = 0, word = 0;
 function paw() {
