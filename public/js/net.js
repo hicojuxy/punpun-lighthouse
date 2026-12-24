@@ -1,6 +1,7 @@
 import { TICK } from './shared.js';
-// 只有 GitHub Pages 上的页面用 meta 里的后端；自己运行时用页面所在的服务器
-const base = location.hostname.endsWith('.github.io') ? document.querySelector('meta[name=api]').content.replace(/\/$/, '') : '';
+// GitHub Pages 和 Windows 本地版用 meta 里的后端；自己运行时用页面所在的服务器
+export const local = location.hostname === '127.0.0.1' && location.port === '47615';
+const base = local || location.hostname.endsWith('.github.io') ? document.querySelector('meta[name=api]').content.replace(/\/$/, '') : '';
 export async function api(path, method = 'GET', body) {
   const r = await fetch(`${base}/api/${path}`, { method, body: body && JSON.stringify(body), signal: AbortSignal.timeout(12000) });
   const d = await r.json().catch(() => ({}));

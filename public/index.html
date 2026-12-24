@@ -10,6 +10,8 @@
 <title>胖胖点灯</title>
 <meta name="description" content="灯塔灭了。扮演胖胖猫走遍五座岛，找回五罐月光罐头。吃胖了力气大，瘦下来跳得高。">
 <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'><path d='M4 3l7 6h10l7-6v17q-3 9-12 9T4 20z' fill='%23f0a052'/><path d='M14 9h4l2 9q5 1 5 5-3 6-9 6t-9-6q0-4 5-5z' fill='%23fff6e4'/><path d='M7 14l7 3M25 14l-7 3' stroke='%23452430' stroke-width='2'/><circle cx='11' cy='18' r='2.200' fill='%23452430'/><circle cx='21' cy='18' r='2.200' fill='%23452430'/><path d='M14 21h4l-2 2z' fill='%23ee6a5c'/></svg>">
+<link rel="manifest" href="app.webmanifest">
+<link rel="apple-touch-icon" href="icon/192.png">
 <link rel="preload" href="font/guan.woff2" as="font" type="font/woff2" crossorigin>
 <link rel="stylesheet" href="style.css">
 <!-- 一次把模块全要来，省掉逐层发现的往返；网络远的时候差别很大 -->
@@ -25,6 +27,13 @@
 <link rel="modulepreload" href="js/cast.js">
 <link rel="modulepreload" href="js/bvh.js">
 <link rel="modulepreload" href="js/trace.js">
+<link rel="modulepreload" href="js/far.js">
+<link rel="modulepreload" href="js/foes.js">
+<link rel="modulepreload" href="js/powers.js">
+<link rel="modulepreload" href="js/quest.js">
+<link rel="modulepreload" href="js/adventure.js">
+<link rel="modulepreload" href="js/farcast.js">
+<link rel="modulepreload" href="js/farland.js">
 <link rel="modulepreload" href="js/nature.js">
 <link rel="modulepreload" href="js/post.js">
 <link rel="modulepreload" href="js/world.js">
@@ -45,6 +54,9 @@
   <symbol id="i-gem" viewBox="0 0 24 24"><path d="M7 4h10l4 5.500-9 11-9-11zM3 9.500h18M9.500 9.500L12 20M14.500 9.500L12 20M7 4l2.500 5.500L12 4l2.500 5.500L17 4"/></symbol>
   <symbol id="i-again" viewBox="0 0 24 24"><path d="M5 12a7 7 0 1 0 2.500-5.300M7.800 3v4h4"/></symbol>
   <symbol id="i-close" viewBox="0 0 24 24"><path d="M6 6l12 12M18 6L6 18"/></symbol>
+  <symbol id="i-down" viewBox="0 0 24 24"><path d="M12 3.500v11M7 10l5 5 5-5M4 16.500v4h16v-4"/></symbol>
+  <symbol id="i-wing" viewBox="0 0 24 24"><path d="M3 16C6 8 13 4 21 4c-1 5-3 7-6 8 1 .5 2 .500 3 .500-3 5-9 7-15 3.500zM3 20l4-5"/></symbol>
+  <symbol id="i-book" viewBox="0 0 24 24"><path d="M12 6c-2-2-5-2.500-9-2.500V18c4 0 7 .500 9 2.500 2-2 5-2.500 9-2.500V3.500c-4 0-7 .500-9 2.500zM12 6v14.500"/></symbol>
   <symbol id="i-aim" viewBox="0 0 24 24"><path class="solid" d="M12 2.500l7 18-7-4.500-7 4.500z"/></symbol>
 </defs></svg>
 
@@ -56,8 +68,8 @@
 
 <section id="title" hidden>
   <div class="logo"><h1 aria-label="胖胖点灯"><span aria-hidden="true">胖</span><span aria-hidden="true">胖</span><br aria-hidden="true"><span aria-hidden="true">点</span><span class="lamp" aria-hidden="true">灯</span></h1><p>灯塔灭了，夜里的船回不了家。<br>胖胖得找回五罐月光罐头。</p></div>
-  <nav><button id="resume" class="big" hidden><svg><use href="#i-play"/></svg>接着走</button><button id="begin" class="big"><svg><use href="#i-paw"/></svg>出门</button><div class="links"><button id="titleRanks"><svg><use href="#i-cup"/></svg>最快的猫</button><button id="titlePass"><svg><use href="#i-pass"/></svg>用护照继续</button><button id="titleGfx"><svg><use href="#i-gem"/></svg>画质</button></div></nav>
-  <ul class="keys"><li><kbd>W</kbd><kbd>A</kbd><kbd>S</kbd><kbd>D</kbd>走</li><li><kbd>空格</kbd>跳</li><li><kbd>J</kbd>挥爪，空中按是坐下去</li><li><kbd>E</kbd>喵、说话</li><li><kbd>拖动鼠标</kbd>转视角</li></ul>
+  <nav><button id="resume" class="big" hidden><svg><use href="#i-play"/></svg>接着走</button><button id="begin" class="big"><svg><use href="#i-paw"/></svg>出门</button><div class="links"><button id="titleRanks"><svg><use href="#i-cup"/></svg>最快的猫</button><button id="titleFar"><svg><use href="#i-wing"/></svg><span>直接去远海</span></button><button id="titlePass"><svg><use href="#i-pass"/></svg>用护照继续</button><button id="titleGfx"><svg><use href="#i-gem"/></svg>画质</button><button id="titleApp"><svg><use href="#i-down"/></svg>本地版</button></div></nav>
+  <ul class="keys"><li><kbd>W</kbd><kbd>A</kbd><kbd>S</kbd><kbd>D</kbd>走</li><li><kbd>空格</kbd>跳</li><li><kbd>J</kbd>挥爪，空中按是坐下去</li><li><kbd>E</kbd>喵、说话</li><li><kbd>拖动鼠标</kbd>转视角</li><li class="late"><kbd>Shift</kbd>冲刺、滑行</li><li class="late"><kbd>Q</kbd><kbd>R</kbd>技能</li><li class="late"><kbd>1</kbd>到<kbd>5</kbd>变身</li></ul>
 </section>
 
 <div id="hud" hidden>
@@ -66,18 +78,20 @@
   <div id="goal"><svg><use href="#i-aim"/></svg><span></span><i></i></div>
   <div class="corner"><button id="mapBtn" aria-label="地图"><svg><use href="#i-map"/></svg><kbd>M</kbd></button><button id="pauseBtn" aria-label="暂停"><svg><use href="#i-pause"/></svg><kbd>Esc</kbd></button><span id="online"></span></div>
   <div id="scale" role="img"><img alt=""><div><b id="scaleName"></b><span class="pips"><i></i><i></i><i></i></span><span id="scaleNote"></span></div></div>
+  <div id="far" hidden><div id="lampRow"></div><div id="pearls"><i></i><b>0</b></div><div id="lives" role="img"></div><div id="forms"></div><button id="skill"><em></em><b></b><kbd>Q</kbd></button><button id="burst"><em></em><b></b><kbd>R</kbd></button><div id="boss" hidden><b>灰大王</b><i></i></div><output id="timer" hidden></output></div>
   <div id="hint" role="status"></div>
 </div>
+<div id="pops" aria-hidden="true"></div><div id="stamina" hidden></div>
 <div id="place" aria-hidden="true"><b></b><span></span></div>
 <div id="found" hidden><i></i><img alt=""><b></b><span></span></div>
 <div id="talk" hidden role="dialog" aria-live="polite"><img id="face" alt=""><b id="who"></b><p id="words"></p><span id="next">继续</span></div>
-<div id="pad" hidden><div id="stick"><i></i></div><button data-key="act">爪</button><button data-key="use">喵</button><button data-key="jump">跳</button></div>
+<div id="pad" hidden><div id="stick"><i></i></div><button data-key="act">爪</button><button data-key="use">喵</button><button data-key="jump">跳</button><button data-key="run">冲</button></div>
 
 <dialog id="pause"><div class="menu"><h2>歇一会儿</h2>
-  <button class="on" data-do="close"><svg><use href="#i-play"/></svg>接着玩</button><button data-do="paw"><svg><use href="#i-paw"/></svg>留个爪印</button><button data-do="hats"><svg><use href="#i-hat"/></svg>换帽子</button><button data-do="ranks"><svg><use href="#i-cup"/></svg>最快的猫</button><button data-do="pass"><svg><use href="#i-pass"/></svg>胖胖护照</button><button data-do="gfx"><svg><use href="#i-gem"/></svg>画质</button><button data-do="sound"><svg><use href="#i-sound"/></svg><span>关掉声音</span></button><button data-do="restart"><svg><use href="#i-again"/></svg><span>从头再来</span></button></div>
+  <button class="on" data-do="close"><svg><use href="#i-play"/></svg>接着玩</button><button data-do="paw"><svg><use href="#i-paw"/></svg>留个爪印</button><button data-do="powers"><svg><use href="#i-book"/></svg>变身手册</button><button data-do="hats"><svg><use href="#i-hat"/></svg>换帽子</button><button data-do="ranks"><svg><use href="#i-cup"/></svg>最快的猫</button><button data-do="pass"><svg><use href="#i-pass"/></svg>胖胖护照</button><button data-do="gfx"><svg><use href="#i-gem"/></svg>画质</button><button data-do="sound"><svg><use href="#i-sound"/></svg><span>关掉声音</span></button><button data-do="restart"><svg><use href="#i-again"/></svg><span>从头再来</span></button></div>
   <div id="log"></div></dialog>
 <dialog id="sheet"><header><h2 id="sheetTitle"></h2><button data-close aria-label="关上"><svg><use href="#i-close"/></svg></button></header><div id="sheetBody"></div></dialog>
-<dialog id="chart"><header><h2>胖胖群岛</h2><button data-close aria-label="收起地图"><svg><use href="#i-close"/></svg></button></header><canvas id="chartView" width="1200" height="1200"></canvas><ul class="legend"><li class="a">月光罐头</li><li class="b">冻干，吃了变胖</li><li class="c">猫砂盆，用了变瘦</li></ul></dialog>
+<dialog id="chart"><header><h2>胖胖群岛</h2><button data-close aria-label="收起地图"><svg><use href="#i-close"/></svg></button></header><div id="chartBox"><canvas id="chartView" width="1200" height="1200"></canvas><div id="chartPins"></div></div><ul class="legend"><li class="a">月光罐头</li><li class="b">冻干，吃了变胖</li><li class="c">猫砂盆，用了变瘦</li></ul></dialog>
 <section id="ending" hidden><h1>灯亮了</h1><p id="endText"></p><dl id="endStats"></dl><form id="record"><label for="endName">给这条航线署个名</label><div><input id="endName" maxlength="8" autocomplete="off" required><button class="big">寄出成绩</button></div></form><p id="endNote" role="status"></p><div class="links"><button id="endRanks"><svg><use href="#i-cup"/></svg>最快的猫</button><button id="endStay"><svg><use href="#i-paw"/></svg>留下来逛逛</button><button id="endAgain"><svg><use href="#i-again"/></svg>再跑一次</button></div></section>
 </body>
 </html>

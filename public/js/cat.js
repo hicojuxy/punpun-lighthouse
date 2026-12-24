@@ -1,4 +1,4 @@
-import { T, C, group, ball, bead, box, cyl, ring, tube, lathe, clay, mesh, skin, outline, coat, gleam } from './build.js';
+import { T, C, group, ball, bead, box, cyl, ring, tube, lathe, clay, mesh, skin, outline, coat, gleam, paint, mat } from './build.js';
 
 export function hat(p, id) {
   const g = group(p, 0, 0.3, -0.03);
@@ -48,6 +48,25 @@ const hockColor = (x, y, z) => (z < -0.05 + wave(x, y, z) && y < 0.02 && y > -0.
 const rimMat = new T.MeshBasicMaterial({ color: F.rim }), iris = new T.MeshBasicMaterial({ color: 0xb9781a }), iris2 = new T.MeshBasicMaterial({ color: 0xf2b43c }), pupil = new T.MeshBasicMaterial({ color: 0x1d1418 });
 let lidGeo;
 
+// 变身：同一套模型换一身毛色。奶白的地方带一点点色，花纹按深浅换成元素的颜色
+const LOOK = { wind: [0x2f9c78, 0xa8f0cf, 0xf2fff8, 0x2fb98a, 0x9cf5c8], fire: [0xb8321c, 0xffb04a, 0xffeedd, 0xe8442a, 0xffd050], ice: [0x4a93cf, 0xc8efff, 0xf4fbff, 0x3a8fd8, 0xbdf0ff], bolt: [0x5a3fb0, 0xc3a2ff, 0xf8f2ff, 0x8a55e8, 0xffe25a] };
+const wash = (arr, id) => { const [a, b, w] = LOOK[id].slice(0, 3).map((h) => new T.Color(h)), out = new Float32Array(arr.length); for (let i = 0; i < arr.length; i += 3) { const r = arr[i], g = arr[i + 1], u = arr[i + 2], hi = Math.max(r, g, u), sat = (hi - Math.min(r, g, u)) / (hi || 1), k = Math.min(1, Math.max(0, (sat - 0.14) / 0.24)), t = Math.min(1, Math.max(0, (r * 0.3 + g * 0.59 + u * 0.11 - 0.24) / 0.42)); out[i] = r * w.r * (1 - k) + (a.r + (b.r - a.r) * t) * k; out[i + 1] = g * w.g * (1 - k) + (a.g + (b.g - a.g) * t) * k; out[i + 2] = u * w.b * (1 - k) + (a.b + (b.b - a.b) * t) * k; } return out; };
+const dyed = new Map(), dye = (g, id) => { const k = g.uuid + id; if (!dyed.has(k)) { const n = new T.BufferGeometry(); for (const q in g.attributes) n.setAttribute(q, g.attributes[q]); n.setAttribute('color', new T.BufferAttribute(wash(g.attributes.color.array, id), 3)); n.setIndex(g.index); dyed.set(k, n); } return dyed.get(k); };
+const flameMat = new T.MeshBasicMaterial({ color: 0xffb03a }), flame2 = new T.MeshBasicMaterial({ color: 0xfff0a0 }), sparkM = new T.MeshBasicMaterial({ color: 0xffe25a }), iceM = new T.MeshBasicMaterial({ color: 0xc9f3ff });
+function costume(cat, id) { // 每种变身的小配饰
+  const h = group(cat.head), b = group(cat.body), quiet = (m) => { m.userData.noInk = true; m.castShadow = false; return m; };
+  if (id === 'wind') { for (const s of [-1, 1]) { const l = ball(h, 0x7be0a4, 0.1 * s, 0.45, 0, 0.13, 0.025, 0.07); l.rotation.set(0, 0, 0.5 * s); } cyl(h, 0x3c9a5c, 0, 0.37, 0, 0.014, 0.018, 0.12, 6); const r = ring(b, 0x2fb98a, 0, 0.8, 0.33, 0.25, 0.055); r.rotation.x = 1.15; for (const s of [-1, 1]) { const t = box(b, 0x2fb98a, 0.1 * s, 0.92, -0.1, 0.1, 0.03, 0.62); t.rotation.set(0.25, 0.3 * s, 0); } }
+  if (id === 'fire') { const f = (cat.flame = group(h, 0, 0.34, -0.02)); for (const [m, k] of [[flameMat, 1], [flame2, 0.55]]) { const q = quiet(lathe(f, m, 0, 0, k < 1 ? 0.05 : 0, [[0, -0.02], [0.13 * k, 0.05 * k], [0.1 * k, 0.16 * k], [0.03 * k, 0.32 * k], [0, 0.38 * k]], 10)); q.receiveShadow = false; } for (const s of [-1, 1]) quiet(ball(b, flameMat, 0.3 * s, 0.86, 0.02, 0.07, 0.11, 0.07)); }
+  if (id === 'ice') { for (let i = -2; i <= 2; i++) { const q = quiet(cyl(h, iceM, i * 0.085, 0.42 - Math.abs(i) * 0.025, 0.05, 0.004, 0.04, 0.24 - Math.abs(i) * 0.04, 5)); q.rotation.z = -i * 0.2; } const r = ring(b, 0xffffff, 0, 0.8, 0.33, 0.26, 0.085); r.rotation.x = 1.15; for (let i = 0; i < 9; i++) { const a = i * 0.7; ball(b, 0xffffff, Math.sin(a) * 0.28, 0.79 + Math.cos(a) * 0.1, 0.35 + Math.cos(a) * 0.22, 0.09); } }
+  if (id === 'bolt') { for (const s of [-1, 1]) quiet(tube(h, sparkM, [[0.1 * s, 0.33, 0], [0.2 * s, 0.46, 0], [0.13 * s, 0.5, 0], [0.26 * s, 0.68, 0]], 0.02)); for (const s of [-1, 1]) { ring(h, 0x4a3f7a, 0.15 * s, 0.27, 0.23, 0.095, 0.022).rotation.x = -0.65; quiet(cyl(h, sparkM, 0.15 * s, 0.27, 0.23, 0.085, 0.085, 0.02, 16)).rotation.x = 0.92; } }
+  if (!cat.ghost) { outline(h); outline(b); } return [h, b];
+}
+function sail() { // 红白格子桌布，四角各系一根绳
+  const n = 12, P = [], K = [], I = [], a = new T.Color(0xf0532d), b = new T.Color(0xfff6e6); for (let j = 0; j < n; j++) for (let i = 0; i < n; i++) { const c = (i + j) % 2 ? a : b, k = P.length / 3; for (const [u, v] of [[i, j], [i + 1, j], [i + 1, j + 1], [i, j + 1]]) { const x = (u / n - 0.5) * 3.1, z = (v / n - 0.5) * 2.4; P.push(x, 0.55 - x * x * 0.2 - z * z * 0.24 + Math.sin(u * 1.6 + v) * 0.02, z); K.push(c.r, c.g, c.b); } I.push(k, k + 2, k + 1, k, k + 3, k + 2); }
+  const g = new T.BufferGeometry(); g.setAttribute('position', new T.Float32BufferAttribute(P, 3)); g.setAttribute('color', new T.Float32BufferAttribute(K, 3)); g.setIndex(I); g.computeVertexNormals(); return g;
+}
+const cloth = paint({ vertexColors: true, side: T.DoubleSide }), wingM = paint({ color: 0xbdf7dc, side: T.DoubleSide, emissive: 0x3fc795, emissiveIntensity: 0.25 }); let sailGeo, wingGeo;
+
 export class Cat {
   constructor(scene, { ghost = false } = {}) {
     this.root = group(scene); this.tilt = group(this.root); this.body = group(this.tilt);
@@ -59,8 +78,8 @@ export class Cat {
     // 眼睛：深色眼眶、琥珀色虹膜、又大又圆的瞳孔，上眼皮斜着压下来
     this.eyes = [-1, 1].map((s) => {
       const e = group(h, 0.178 * s, 0.018, 0.312); e.rotation.y = 0.36 * s;
-      quiet(bead(e, rimMat, 0, 0, 0, 0.106, 0.1, 0.05)); quiet(bead(e, iris, 0, -0.002, 0.008, 0.094, 0.089, 0.05)); quiet(bead(e, iris2, 0, -0.016, 0.0125, 0.078, 0.068, 0.049)); const p = quiet(bead(e, pupil, -0.008 * s, 0.002, 0.022, 0.054, 0.06, 0.0425)); quiet(bead(e, gleam, 0.024, 0.028, 0.0585, 0.0165)); quiet(bead(e, gleam, -0.026, -0.026, 0.0565, 0.008));
-      const lid = quiet(mesh(e, lidGeo, 0xc78d5c, 0, 0.002, 0)); lid.scale.set(0.108, 0.106, 0.066); lid.rotation.set(0.14, 0, 0.25 * s); const line = quiet(tube(e, F.rim, [[-0.106 * s, 0.014, 0.014], [-0.06 * s, 0.044, 0.05], [0.0, 0.06, 0.06], [0.06 * s, 0.073, 0.046], [0.108 * s, 0.07, 0.008]], 0.0085)); quiet(tube(e, F.rim, [[-0.086 * s, -0.012, 0.034], [-0.108 * s, -0.046, 0.026]], 0.0075)); return { p, lid, line };
+      quiet(bead(e, rimMat, 0, 0, 0, 0.106, 0.1, 0.05)); const i1 = quiet(bead(e, iris, 0, -0.002, 0.008, 0.094, 0.089, 0.05)), i2 = quiet(bead(e, iris2, 0, -0.016, 0.0125, 0.078, 0.068, 0.049)); const p = quiet(bead(e, pupil, -0.008 * s, 0.002, 0.022, 0.054, 0.06, 0.0425)); quiet(bead(e, gleam, 0.024, 0.028, 0.0585, 0.0165)); quiet(bead(e, gleam, -0.026, -0.026, 0.0565, 0.008));
+      const lid = quiet(mesh(e, lidGeo, 0xc78d5c, 0, 0.002, 0)); lid.scale.set(0.108, 0.106, 0.066); lid.rotation.set(0.14, 0, 0.25 * s); const line = quiet(tube(e, F.rim, [[-0.106 * s, 0.014, 0.014], [-0.06 * s, 0.044, 0.05], [0.0, 0.06, 0.06], [0.06 * s, 0.073, 0.046], [0.108 * s, 0.07, 0.008]], 0.0085)); quiet(tube(e, F.rim, [[-0.086 * s, -0.012, 0.034], [-0.108 * s, -0.046, 0.026]], 0.0075)); return { p, lid, line, i1, i2 };
     });
     this.lids = [-1, 1].map((s) => { const l = quiet(bead(h, F.base, 0.178 * s, 0.018, 0.314, 0.108, 0.1, 0.066)); l.rotation.y = 0.36 * s; l.visible = false; quiet(tube(l, F.rim, [[-0.8, -0.1, 0.72], [0, -0.42, 1], [0.8, -0.1, 0.72]], 0.09)); return l; });
     const nose = quiet(clay(h, 'nose', () => [{ a: [-0.019, -0.058, 0.402], b: [0.019, -0.058, 0.402], r: [0.0165, 0.0165], c: 0xe98a83 }, { p: [0, -0.074, 0.404], r: [0.015, 0.018, 0.013], c: 0xe98a83, k: 0.02 }], { cell: 0.009 })); nose.receiveShadow = false;
@@ -72,10 +91,18 @@ export class Cat {
     for (let i = 0; i < R; i++) for (let j = 0; j < Q; j++) { c.set(i < 5 ? F.base : [F.light, F.dark, F.base][i % 3]); if (i > 16) c.set(F.light); col.push(c.r, c.g, c.b); const a = i * Q + j, n = i * Q + ((j + 1) % Q); if (i < R - 1) idx.push(a, n, a + Q, n, n + Q, a + Q); else idx.push(a, n, R * Q); }
     c.set(F.light); col.push(c.r, c.g, c.b); g.setAttribute('position', new T.BufferAttribute(this.tailPos, 3)); g.setAttribute('normal', new T.BufferAttribute(this.tailNor, 3)); g.setAttribute('color', new T.Float32BufferAttribute(col, 3)); g.setAttribute('fur', new T.Float32BufferAttribute(new Float32Array(R * Q + 1).fill(1.25), 1)); g.setIndex(idx); this.tail = mesh(b, g, skin, 0, 0.72, -0.62); this.tail.frustumCulled = false; fuzzy.push(this.tail);
     if (!ghost) for (const m of fuzzy) coat(m); this.sitting = 0;
-    this.fat = 1; this.phase = 0; this.squash = 0; this.spring = 0; this.meowing = 0; this.swat = 0; this.eat = 0; this.hatId = ''; this.ghost = ghost; this.wag(0, 0, 0);
+    this.fat = 1; this.phase = 0; this.squash = 0; this.spring = 0; this.meowing = 0; this.swat = 0; this.eat = 0; this.hatId = ''; this.ghost = ghost; this.fuzzy = fuzzy.map((m) => ({ m, own: m.geometry, color: m === this.tail ? new Float32Array(m.geometry.attributes.color.array) : null })); this.kind = null; this.wag(0, 0, 0);
     if (ghost) { const m = new T.MeshBasicMaterial({ color: 0x9fe8ff, transparent: true, opacity: 0.34, depthWrite: false }); this.root.traverse((o) => { if (o.isMesh) { o.material = m; o.castShadow = o.receiveShadow = false; } }); } else outline(this.root);
   }
-  wear(id) { if (id === this.hatId) return; this.hatId = id; this.hat?.removeFromParent(); this.hat = hat(this.head, id); if (this.ghost) this.hat.visible = false; else outline(this.hat); }
+  form(id) { // 变身：null 是本色
+    id ??= null; if (id === this.kind || this.ghost) return; this.kind = id; for (const { m, own, color } of this.fuzzy) if (color) { m.geometry.attributes.color.array.set(id ? wash(color, id) : color); m.geometry.attributes.color.needsUpdate = true; } else { const g = id ? dye(own, id) : own; m.geometry = g; for (const k of m.children) if (k.isMesh) k.geometry = g; }
+    for (const e of this.eyes) { e.i1.material = id ? new T.MeshBasicMaterial({ color: LOOK[id][3] }) : iris; e.i2.material = id ? new T.MeshBasicMaterial({ color: LOOK[id][4] }) : iris2; e.lid.material = mat(id ? LOOK[id][0] : 0xc78d5c); } this.gear?.forEach((g) => g.removeFromParent()); this.flame = null; this.gear = id ? costume(this, id) : null; if (this.hat) this.hat.visible = !id; if (this.kite) { this.kite.removeFromParent(); this.kite = null; }
+  }
+  fly(on, t, s) { // 桌布或翅膀，张开时有个弹开的过程
+    if (!on && !this.kite) return; if (!this.kite) { const k = (this.kite = group(this.tilt)); k.open = 0; if (this.kind === 'wind') { wingGeo ??= (() => { const P = [], I = []; for (let i = 0; i < 5; i++) { const a = 0.35 + i * 0.3, l = 1.75 - i * 0.22, k = P.length / 3; P.push(0, 0, 0.1 - i * 0.1, Math.cos(a) * l * 0.55, 0.12, 0.28 - Math.sin(a) * l * 0.5, Math.cos(a) * l, 0.05, 0.1 - Math.sin(a) * l, Math.cos(a) * l * 0.5, 0.05, -0.08 - Math.sin(a) * l * 0.62); I.push(k, k + 1, k + 2, k, k + 2, k + 3); } const g = new T.BufferGeometry(); g.setAttribute('position', new T.Float32BufferAttribute(P, 3)); g.setIndex(I); g.computeVertexNormals(); return g; })(); k.wings = [-1, 1].map((q) => { const w = group(k, 0.2 * q, 0.95, -0.05); const m = mesh(w, wingGeo, wingM); m.scale.set(q * 1.4, 1.4, 1.4); return w; }); } else { sailGeo ??= sail(); mesh(k, sailGeo, cloth, 0, 1.75, 0).userData.noInk = true; for (const x of [-1, 1]) for (const z of [-1, 1]) tube(k, 0xfff1d0, [[x * 1.5, 1.52, z * 1.1], [x * 0.7, 1.0, z * 0.6], [x * 0.24, 0.62, z * 0.25]], 0.014); } }
+    const k = this.kite; k.open += ((on ? 1 : 0) - k.open) * 0.22; k.visible = k.open > 0.03; k.scale.setScalar(Math.max(0.01, k.open)); if (k.wings) k.wings.forEach((w, i) => { w.rotation.z = (i ? 1 : -1) * (Math.sin(t * (s.flap ? 15 : 3)) * (s.flap ? 0.6 : 0.1) + 0.12); }); else { k.rotation.z = Math.sin(t * 2.6) * 0.06; k.position.y = Math.sin(t * 7) * 0.02; }
+  }
+  wear(id) { if (id === this.hatId) return; this.hatId = id; this.hat?.removeFromParent(); this.hat = hat(this.head, id); if (this.ghost) this.hat.visible = false; else { outline(this.hat); this.hat.visible = !this.kind; } }
   wag(t, run, sit) {
     const R = this.rings, Q = 12, P = this.tailPos, N = this.tailNor; let x = 0, y = 0, z = 0, pitch = -0.78 + run * 0.35 - sit * 0.2, yaw = 0;
     for (let i = 0; i < R; i++) {
@@ -101,17 +128,17 @@ export class Cat {
     const sit = s.floating, up = (this.sitting += ((s.sit ? 1 : 0) - this.sitting) * (1 - Math.exp(-dt * 9))), lean = up * 0.62;
     this.legs.forEach((l, i) => {
       const w = Math.sin(this.phase + (i === 0 || i === 3 ? 0 : Math.PI));
-      l.rotation.x = sit ? (i < 2 ? -0.12 : -1.35) : s.grounded ? w * 0.85 * run : (i < 2 ? -0.9 : 0.8);
+      l.rotation.x = s.gliding ? (i < 2 ? -0.95 : 1.05) + Math.sin(t * 5 + i) * 0.08 : s.sliding ? (i < 2 ? -1.45 : 1.45) : sit ? (i < 2 ? -0.12 : -1.35) : s.grounded ? w * 0.85 * run : (i < 2 ? -0.9 : 0.8);
       l.position.y = 0.36 + (s.grounded && !sit ? Math.max(0, w) * 0.07 * run : sit && i < 2 ? -0.03 : 0); l.scale.set(1.14 / f, 1, 1.05 / (0.72 + f * 0.28));
       if (up > 0.01) { l.rotation.x = l.rotation.x * (1 - up) + (i < 2 ? lean + 0.04 : -0.75 * up); l.scale.y = 1 + (i < 2 ? 0.24 : -0.05) * up; l.position.z = (i < 2 ? 0.25 : -0.4) + (i < 2 ? 0.02 : 0.2) * up; l.position.y += (i < 2 ? -0.02 : 0.09) * up; }
       if (i === 1 && this.swat > 0) { l.rotation.x = -1.9 + Math.sin(this.swat * 18) * 0.7; l.position.y += 0.15; }
     });
-    let pitch = s.slam ? 0 : s.grounded ? 0 : Math.max(-0.35, Math.min(0.35, -s.vy * 0.03)); pitch -= lean;
+    let pitch = s.slam ? 0 : s.gliding ? (s.flap ? -0.1 : 0.22) : s.sliding ? 0.12 : s.grounded ? 0 : Math.max(-0.35, Math.min(0.35, -s.vy * 0.03)); pitch -= lean;
     this.tilt.rotation.x += (pitch - this.tilt.rotation.x) * (1 - Math.exp(-dt * 12));
     this.tilt.rotation.y = s.slam ? Math.min(1, s.slam / 0.18) * Math.PI * 2 : 0;
-    this.tilt.position.y = (s.grounded ? Math.abs(Math.sin(this.phase)) * 0.06 * run : 0) - (s.nap ? 0.14 : 0) + up * 0.03; this.tilt.position.z = up * 0.3; this.head.position.y += up * 0.07; this.head.position.z += up * 0.05;
+    this.tilt.position.y = (s.grounded ? Math.abs(Math.sin(this.phase)) * 0.06 * run : 0) - (s.nap ? 0.14 : 0) - (s.sliding && s.grounded ? 0.24 : 0) + up * 0.03; this.tilt.position.z = up * 0.3; this.head.position.y += up * 0.07; this.head.position.z += up * 0.05;
     this.tilt.rotation.z = s.grounded ? Math.sin(this.phase) * 0.05 * run * f : 0;
-    this.wag(t, run, this.sitting);
+    this.wag(t, run, this.sitting); this.fly(Boolean(s.gliding), t, s); if (this.flame) this.flame.scale.set(1 + Math.sin(t * 17) * 0.08, 1 + Math.sin(t * 23) * 0.18, 1);
     this.meowing = Math.max(0, this.meowing - dt); this.swat = Math.max(0, this.swat - dt); this.eat = Math.max(0, this.eat - dt);
     this.mouth.visible = this.meowing > 0 || this.eat > 0; this.mouth.scale.y = this.meowing > 0 ? 0.075 : this.eat > 0 ? 0.02 + 0.04 * Math.abs(Math.sin(t * 22)) : 0.004;
     this.head.rotation.x = (this.meowing > 0 ? -0.35 : this.eat > 0 ? 0.3 : 0) + (s.nap ? 0.5 : 0) + lean * 0.97 + Math.sin(t * 1.7) * 0.025; this.head.rotation.z = Math.sin(t * 0.9) * 0.03;

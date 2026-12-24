@@ -6,6 +6,7 @@ import { Post } from './post.js';
 import { light, prepare } from './trace.js';
 import { brush } from './build.js';
 import { settle } from './quality.js';
+import { FarLand } from './farland.js';
 
 const TAU = Math.PI * 2, S2 = [-1, 1];
 const lamp = paint({ color: 0xffe08a, emissive: 0xffa83a, emissiveIntensity: 0.1 });
@@ -26,14 +27,14 @@ const SKIES = [
 export class World {
   constructor(canvas) {
     const r = (this.renderer = new T.WebGLRenderer({ canvas, antialias: false, depth: false, stencil: false, powerPreference: 'high-performance' })); r.shadowMap.enabled = true; r.shadowMap.type = T.PCFShadowMap; r.info.autoReset = false;
-    this.scene = new T.Scene(); this.camera = new T.PerspectiveCamera(50, 1, 0.1, 420); this.scene.fog = new T.Fog(0xffffff, 55, 250); this.post = new Post(r); this.q = settle({}, N.low ? 'low' : 'mid');
+    this.scene = new T.Scene(); this.camera = new T.PerspectiveCamera(50, 1, 0.1, 520); this.scene.fog = new T.Fog(0xffffff, 55, 250); this.post = new Post(r); this.q = settle({}, N.low ? 'low' : 'mid');
     this.sun = new T.DirectionalLight(0xffffff, 2); this.sun.castShadow = true; this.sun.shadow.mapSize.set(1024, 1024); Object.assign(this.sun.shadow.camera, { left: -27, right: 27, top: 27, bottom: -27, near: 1, far: 140 }); this.sun.shadow.normalBias = 0.05; this.sun.shadow.bias = -0.0005; this.sun.shadow.radius = 2.2;
     this.amb = new T.HemisphereLight(0xffffff, 0xffe7d6, 2); this.scene.add(this.sun, this.sun.target, this.amb);
     this.live = []; this.puffs = []; this.iris = 3;
-    this.air = N.sky(this.scene); const land = (this.land = N.bake()); N.terrain(this.scene, land.tex); this.sea = N.water(this.scene); N.horizon(this.scene); this.motes = N.motes(this.scene);
+    this.air = N.sky(this.scene); const land = (this.land = N.bake()); N.terrain(this.scene, land.tex); this.sea = N.water(this.scene); this.motes = N.motes(this.scene);
     const still = group(this.scene), wood = group(this.scene); N.trees(this.scene, still, wood); N.flowers(this.scene, land); batch(wood, leafy, L.ISLANDS);
     this.shore(still); this.bridges(still); this.dock(still); this.home(still); this.lighthouse(still); this.castle(still); this.mill(still); this.books(still); this.bay(still); this.items(still); batch(still, skin, L.ISLANDS); this.birds();
-    this.setTime(0, true);
+    this.far = new FarLand(this); this.setTime(0, true);
   }
   moving(o, fn) { o.userData.live = true; this.live.push(fn); return o; }
 
@@ -163,10 +164,11 @@ export class World {
   // 换画质：分辨率、阴影、草和绒毛当场重做；光追场景第一次用到时在后台搭好再接上
   quality(q) {
     const was = this.lawn, sh = this.sun.shadow; if (!was || this.q.grass !== q.grass) { was?.removeFromParent(); was?.traverse((o) => { if (o.isInstancedMesh) { o.dispose(); o.geometry.dispose(); o.material.dispose(); } }); this.lawn = N.grass(this.scene, this.land, q.grass, q.reach); }
-    this.q = q; const size = Math.min(q.shadow, this.renderer.capabilities.maxTextureSize); if (sh.mapSize.x !== size) { sh.mapSize.set(size, size); sh.map?.dispose(); sh.map = null; } this.frameSun(q.range); brush(q.fur); this.scale = 1; this.wait = 0; this.stay = this.raised = false; this.post.set(q); this.resize(); const w = this.sea; w.uniforms.adv.value = q.water ? 1 : 0; const ray = q.ao === 2 || q.water === 2;
+    this.far.quality(q); this.q = q; const size = Math.min(q.shadow, this.renderer.capabilities.maxTextureSize); if (sh.mapSize.x !== size) { sh.mapSize.set(size, size); sh.map?.dispose(); sh.map = null; } this.frameSun(q.range); brush(q.fur); this.scale = 1; this.wait = 0; this.stay = this.raised = false; this.post.set(q); this.resize(); const w = this.sea; w.uniforms.adv.value = q.water ? 1 : 0; const ray = q.ao === 2 || q.water === 2;
     const hook = (on) => { this.post.traced = on; const want = on && this.q.water === 2; if (Boolean(w.defines.RAY) !== want) { if (want) w.defines.RAY = 1; else delete w.defines.RAY; w.needsUpdate = true; } }; if (!ray) { hook(false); return Promise.resolve(); }
-    return prepare(this.scene, this.land.color).then(() => { if (this.q === q) { hook(true); this.post.keep = 0; } }, (e) => { if (this.q === q) hook(false); throw e; });
+    return this.built().then(() => prepare(this.scene, this.land.color)).then(() => { if (this.q === q) { hook(true); this.post.keep = 0; } }, (e) => { if (this.q === q) hook(false); throw e; });
   }
+  built() { return new Promise((ok) => { const go = () => (this.far.ready ? ok() : setTimeout(go, 200)); go(); }); } // 光追要等远海也搭好，才收得全
   frameSun(k) { Object.assign(this.sun.shadow.camera, { left: -k, right: k, top: k, bottom: -k, near: 1, far: 140 }); this.sun.shadow.camera.updateProjectionMatrix(); }
   resize() {
     const w = Math.max(1, innerWidth), h = Math.max(1, innerHeight), r = this.renderer, top = Math.min(r.capabilities.maxTextureSize, 8192), size = this.q.size; let k = size === 'auto' ? Math.min(devicePixelRatio, 1.75) * this.q.dense * this.scale : size === 'native' ? devicePixelRatio : Number(size) / Math.min(w, h); if (size === 'auto') k = Math.min(k, Math.sqrt(5.2e6 / (w * h))); k = Math.min(k, top / Math.max(w, h));
@@ -182,7 +184,7 @@ export class World {
   render(t, dt, focus, peek) {
     if (dt > 0 && dt < 0.1 && !document.hidden && this.q.size === 'auto') { this.pace = (this.pace ?? 0.016) * 0.96 + dt * 0.04; if ((this.wait = (this.wait ?? 0) + dt) > 3 && this.pace > 0.024 && this.scale > 0.55) { if (this.raised) this.stay = true; this.scale *= 0.84; this.wait = 0; this.resize(); } else if (this.wait > 8 && this.pace < 0.0185 && this.scale < 1 && !this.stay) { this.scale = Math.min(1, this.scale / 0.84); this.raised = true; this.wait = 0; this.resize(); } } // 跑不动就降一档分辨率
     f3.set(focus.x, focus.y, focus.z); shared.veil.value = peek ? this.camera.position.distanceTo(f3) : 0; shared.time.value = t; shared.cat.value.copy(f3); K.rayMat.uniforms.time.value = t; this.clock += (this.goal - this.clock) * Math.min(1, dt * 0.6); this.shade(f3);
-    this.air.dome.position.copy(this.camera.position); this.air.clouds.position.set(this.camera.position.x * 0.6, 0, this.camera.position.z * 0.6); this.air.clouds.rotation.y = t * 0.0025; for (const f of this.live) f(t, dt);
+    this.air.dome.position.copy(this.camera.position); this.air.clouds.position.set(this.camera.position.x * 0.85, 0, this.camera.position.z * 0.85); this.air.clouds.rotation.y = t * 0.0025; for (const f of this.live) f(t, dt); if (!this.far.ready) this.far.work(); this.far.update(t, dt, f3); for (const g of this.lawn.children) { const s = g.boundingSphere; g.visible = Math.hypot(f3.x - s.center.x, f3.z - s.center.z) < this.lawn.reach + s.radius; }
     for (const p of this.puffs) { p.life -= dt * (p.slow ?? 1.9); if (!p.grow) p.v[1] -= 5 * dt; p.m.position.x += p.v[0] * dt; p.m.position.y += p.v[1] * dt; p.m.position.z += p.v[2] * dt; p.m.scale.setScalar(Math.max(0.001, p.grow ? p.size * Math.sin(Math.min(1, p.life) * Math.PI) ** 0.7 : p.size * p.life)); if (p.life <= 0) p.m.removeFromParent(); } this.puffs = this.puffs.filter((p) => p.life > 0);
     this.post.mix.uniforms.iris.value = this.iris; if (peek) { f3.y += 1; f3.project(this.camera); this.post.mix.uniforms.eye.value.set(f3.x / 2 + 0.5, f3.y / 2 + 0.5); } else this.post.mix.uniforms.eye.value.set(0.5, 0.5);
     this.renderer.info.reset(); const P = this.post; if (P.deep) { // 透明的特效单独一层，画在水面之后
@@ -202,8 +204,8 @@ export class World {
     const r = this.renderer, t = new T.WebGLRenderTarget(w, h, { samples: 4, type: T.HalfFloatType }), t2 = new T.WebGLRenderTarget(w, h), old = r.getClearAlpha(), oc = r.getClearColor(new T.Color()); r.setClearColor(0, 0); r.setRenderTarget(t); r.clear(); r.render(scene, cam); this.copy ??= new T.ShaderMaterial({ depthTest: false, blending: T.NoBlending, uniforms: { map: { value: null } }, vertexShader: 'varying vec2 u;void main(){u=uv;gl_Position=vec4(position.xy,0.,1.);}', fragmentShader: 'varying vec2 u;uniform sampler2D map;void main(){vec4 c=texture2D(map,u);vec3 q=clamp(c.rgb/max(c.a,.001),0.,1.);q=mix(q*12.92,1.055*pow(q,vec3(.41666))-.055,step(.0031308,q));gl_FragColor=vec4(q,c.a);}' }); this.copy.uniforms.map.value = t.texture; this.post.pass(this.copy, t2);
     const b = new Uint8Array(w * h * 4); r.readRenderTargetPixels(t2, 0, 0, w, h, b); const c = document.createElement('canvas'); c.width = w; c.height = h; const k = c.getContext('2d'), img = k.createImageData(w, h); for (let y = 0; y < h; y++) img.data.set(b.subarray((h - 1 - y) * w * 4, (h - y) * w * 4), y * w * 4); k.putImageData(img, 0, 0); r.setRenderTarget(null); r.setClearColor(oc, old); t.dispose(); t2.dispose(); return c;
   }
-  map(size) { // 正上方俯拍整片群岛
-    const c = new T.OrthographicCamera(-L.HALF, L.HALF, L.HALF, -L.HALF, 1, 200), adv = this.sea.uniforms.adv, was0 = adv.value, hide = [...this.fish, ...this.treats, ...Object.values(this.cans), this.gull, this.air.dome, this.air.clouds, this.motes && null].filter(Boolean), was = hide.map((o) => o.visible), fog = this.scene.fog, clock = this.clock; c.layers.enableAll(); adv.value = 0; c.position.set(0, 110, 0); c.up.set(0, 0, -1); c.lookAt(0, 0, 0); hide.forEach((o) => { o.visible = false; }); this.clock = 0; this.shade(new T.Vector3()); this.scene.fog = null; this.sea.uniforms.far.value = 0; shared.veil.value = 0; const sc = this.sun.shadow.camera; Object.assign(sc, { left: -90, right: 90, top: 90, bottom: -90, far: 220 }); sc.updateProjectionMatrix(); this.sun.position.multiplyScalar(1.6);
+  map(size, half = L.HALF) { // 正上方俯拍整片群岛
+    const c = new T.OrthographicCamera(-half, half, half, -half, 1, 200), adv = this.sea.uniforms.adv, was0 = adv.value, hide = [...this.fish, ...this.treats, ...Object.values(this.cans), this.gull, this.air.dome, this.air.clouds, this.motes && null].filter(Boolean), was = hide.map((o) => o.visible), fog = this.scene.fog, clock = this.clock; c.layers.enableAll(); adv.value = 0; c.position.set(0, 110, 0); c.up.set(0, 0, -1); c.lookAt(0, 0, 0); hide.forEach((o) => { o.visible = false; }); this.clock = 0; this.shade(new T.Vector3()); this.scene.fog = null; this.sea.uniforms.far.value = 0; shared.veil.value = 0; const sc = this.sun.shadow.camera; Object.assign(sc, { left: -half * 1.2, right: half * 1.2, top: half * 1.2, bottom: -half * 1.2, far: half * 3.2 }); sc.updateProjectionMatrix(); this.sun.position.multiplyScalar((1.6 * half) / 75);
     const out = this.shoot(this.scene, c, size, size); this.scene.fog = fog; this.clock = clock; this.sea.uniforms.far.value = 1; adv.value = was0; this.frameSun(this.q.range); hide.forEach((o, i) => { o.visible = was[i]; }); return out;
   }
 }

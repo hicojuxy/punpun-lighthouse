@@ -3,6 +3,7 @@ import { T, C, group, ball, cyl, tube, mesh, lathe, paint, shared, sculpt, skin,
 import { dot } from './cast.js';
 import { TRACE, light } from './trace.js';
 import * as L from './level.js';
+import { HEIGHTS as WIDE, FAR } from './far.js';
 
 const TAU = Math.PI * 2, clamp = (v, a = 0, b = 1) => Math.min(b, Math.max(a, v)), step = (a, b, v) => { v = clamp((v - a) / (b - a)); return v * v * (3 - 2 * v); };
 const hash = (x, y) => { const s = Math.sin(x * 127.1 + y * 311.7) * 43758.5453; return s - Math.floor(s); };
@@ -56,28 +57,28 @@ const BEND = `
   float gust = sin(time * 1.6 + wp.x * .35 + wp.z * .22) + .5 * sin(time * 3.1 + wp.x * .9 - wp.z * .6);
   vec2 away = wp.xz - cat.xz; float push = smoothstep(1.3, .2, length(away)) * smoothstep(1.6, .6, abs(wp.y - cat.y));
   vec3 transformed = position * smoothstep(REACH, REACH * .72, distance(wp, cameraPosition)) * smoothstep(1., 3.2, distance(wp, cameraPosition)); transformed.y *= 1. - push * .55;`;
-export function grass(scene, { tex, meadow }, want, reach) {
+export function grass(scene, { tex, meadow, area = [0, 0, S] }, want, reach, pick) {
   let s = 77; const rnd = () => (s = (s * 16807) % 2147483647) / 2147483647, P = [], N = [], I = [];
   for (let b = 0; b < 6; b++) { const a = rnd() * TAU, r = 0.05 + rnd() * 0.17, x = Math.cos(a) * r, z = Math.sin(a) * r, h = 0.7 + rnd() * 0.55, w = 0.032, f = rnd() * TAU, dx = Math.cos(f), dz = Math.sin(f), lean = 0.16 + rnd() * 0.18, k = P.length / 3; for (const [t, q] of [[0, 1], [0, -1], [0.5, 0.8], [0.5, -0.8], [1, 0]]) { P.push(x + dx * w * q - dz * lean * t * t, h * t, z + dz * w * q + dx * lean * t * t); N.push(0, 1, 0); } I.push(k, k + 1, k + 2, k + 2, k + 1, k + 3, k + 2, k + 3, k + 4); }
   const g = new T.BufferGeometry(); g.setAttribute('position', new T.Float32BufferAttribute(P, 3)); g.setAttribute('normal', new T.Float32BufferAttribute(N, 3)); g.setIndex(I);
   const all = group(scene), gm = paint({ color: 0xffffff, side: T.DoubleSide }, { rim: 0, tweak: (q) => {
-    q.uniforms.ground = { value: tex };
-    q.vertexShader = q.vertexShader.replace('void main() {', 'uniform float time; uniform vec3 cat; varying vec2 gp; varying float up;\nvoid main() {').replace('#include <begin_vertex>', BEND.replaceAll('REACH', `${reach}.`) + `
-      gp = wp.xz / 150. + .5; up = tip;`).replace('#include <project_vertex>', `vec4 mvPosition = modelMatrix * instanceMatrix * vec4(transformed, 1.); mvPosition.xz += (vec2(.05, .035) * gust + normalize(away + 1e-4) * push * .38) * tip * tip; vec4 wpos = mvPosition; mvPosition = viewMatrix * mvPosition; gl_Position = projectionMatrix * mvPosition;`).replace('#include <worldpos_vertex>', 'vec4 worldPosition = vec4(wp + vec3(0., .12, 0.), 1.);');
+    q.uniforms.ground = { value: tex }; q.uniforms.area = { value: new T.Vector3(...area) };
+    q.vertexShader = q.vertexShader.replace('void main() {', 'uniform float time; uniform vec3 cat, area; varying vec2 gp; varying float up;\nvoid main() {').replace('#include <begin_vertex>', BEND.replaceAll('REACH', `${reach}.`) + `
+      gp = (wp.xz - area.xy) / area.z + .5; up = tip;`).replace('#include <project_vertex>', `vec4 mvPosition = modelMatrix * instanceMatrix * vec4(transformed, 1.); mvPosition.xz += (vec2(.05, .035) * gust + normalize(away + 1e-4) * push * .38) * tip * tip; vec4 wpos = mvPosition; mvPosition = viewMatrix * mvPosition; gl_Position = projectionMatrix * mvPosition;`).replace('#include <worldpos_vertex>', 'vec4 worldPosition = vec4(wp + vec3(0., .12, 0.), 1.);');
     q.fragmentShader = q.fragmentShader.replace('uniform vec3 diffuse;', 'uniform vec3 diffuse; uniform sampler2D ground; varying vec2 gp; varying float up;').replace('#include <color_fragment>', 'vec3 gc = texture2D(ground, gp).rgb; diffuseColor.rgb = gc * mix(.74, 1.22, up) + vec3(.035, .04, .012) * up;').replace('#include <normal_fragment_begin>', '#include <normal_fragment_begin>\nnormal = normalize(vNormal);');
   } });
-  const spots = []; for (let k = 0; k < want * 7 && spots.length < want; k++) { const isle = L.ISLANDS[Math.floor(rnd() * 7)], a = rnd() * TAU, d = Math.sqrt(rnd()) * isle.r, x = isle.x + Math.cos(a) * d, z = isle.z + Math.sin(a) * d; if (rnd() > (isle.r / 21) ** 2 || !meadow(x, z)) continue; if (noise(x * 0.35 + 3, z * 0.35) < 0.36 && rnd() < 0.75) continue; spots.push([x, z, L.ground(x, z)]); }
+  const spots = pick ? pick(want, rnd) : []; if (!pick) for (let k = 0; k < want * 7 && spots.length < want; k++) { const isle = L.ISLANDS[Math.floor(rnd() * 7)], a = rnd() * TAU, d = Math.sqrt(rnd()) * isle.r, x = isle.x + Math.cos(a) * d, z = isle.z + Math.sin(a) * d; if (rnd() > (isle.r / 21) ** 2 || !meadow(x, z)) continue; if (noise(x * 0.35 + 3, z * 0.35) < 0.36 && rnd() < 0.75) continue; spots.push([x, z, L.ground(x, z)]); }
   const o = new T.Object3D(), cellsOf = new Map(); for (const p of spots) { const k = `${Math.floor(p[0] / 14)},${Math.floor(p[1] / 14)}`; if (!cellsOf.has(k)) cellsOf.set(k, []); cellsOf.get(k).push(p); }
-  for (const list of cellsOf.values()) { const m = new T.InstancedMesh(g, gm, list.length); list.forEach(([x, z, y], i) => { o.position.set(x, y - 0.02, z); o.rotation.y = rnd() * TAU; const h = 0.2 + noise(x * 0.4, z * 0.4) * 0.27; o.scale.set(0.95, h, 0.95); o.updateMatrix(); m.setMatrixAt(i, o.matrix); }); m.receiveShadow = true; m.computeBoundingSphere(); all.add(m); } return all;
+  for (const list of cellsOf.values()) { const m = new T.InstancedMesh(g, gm, list.length); list.forEach(([x, z, y], i) => { o.position.set(x, y - 0.02, z); o.rotation.y = rnd() * TAU; const h = 0.2 + noise(x * 0.4, z * 0.4) * 0.27; o.scale.set(0.95, h, 0.95); o.updateMatrix(); m.setMatrixAt(i, o.matrix); }); m.receiveShadow = true; m.computeBoundingSphere(); all.add(m); } all.reach = reach; return all;
 }
-export function flowers(scene, { meadow }) {
+export function flowers(scene, { meadow }, given) {
   let s = 401; const rnd = () => (s = (s * 16807) % 2147483647) / 2147483647, shape = (() => { const P = [], K = [], I = []; const stem = new T.Color(0x4f9a4e), white = new T.Color(1, 1, 1), eye = new T.Color(0xffc83a); const v = (x, y, z, c) => { P.push(x, y, z); K.push(c.r, c.g, c.b); return P.length / 3 - 1; };
     const a = v(-0.012, 0, 0, stem), b = v(0.012, 0, 0, stem), c = v(0, 0.36, 0, stem); I.push(a, b, c); for (let i = 0; i < 5; i++) { const q = (i * TAU) / 5, d = 0.42, m = v(0, 0.355, 0, white), l = v(Math.cos(q - d) * 0.085, 0.38, Math.sin(q - d) * 0.085, white), t = v(Math.cos(q) * 0.13, 0.372, Math.sin(q) * 0.13, white), r = v(Math.cos(q + d) * 0.085, 0.38, Math.sin(q + d) * 0.085, white); I.push(m, t, l, m, r, t); } const e = []; for (let i = 0; i < 6; i++) e.push(v(Math.cos((i * TAU) / 6) * 0.038, 0.385, Math.sin((i * TAU) / 6) * 0.038, eye)); for (let i = 1; i < 5; i++) I.push(e[0], e[i + 1], e[i]);
     const g = new T.BufferGeometry(); g.setAttribute('position', new T.Float32BufferAttribute(P, 3)); g.setAttribute('normal', new T.Float32BufferAttribute(P.map((_, i) => (i % 3 === 1 ? 1 : 0)), 3)); g.setAttribute('color', new T.Float32BufferAttribute(K, 3)); g.setIndex(I); return g; })();
   const fm = paint({ vertexColors: true, side: T.DoubleSide }, { rim: 0, tweak: (q) => { q.vertexShader = q.vertexShader.replace('void main() {', 'uniform float time; uniform vec3 cat;\nvoid main() {').replace('#include <begin_vertex>', BEND.replaceAll('REACH', '70.') + 'transformed.xz += (vec2(.12, .08) * gust + normalize(away + 1e-4) * push) * position.y * .35;'); } });
-  const tint = { light: [0xffffff, 0xffa0b8, 0xffd75a], mill: [0xff8a5c, 0xffffff, 0xffd75a], castle: [0xb7a0ff, 0xffffff, 0x8fc8ff], books: [0xffffff, 0xff7a55, 0xfff0a0], bay: [0xff9fc0, 0xffffff, 0xffc75a], isletA: [0xff9fc0], isletB: [0xff6a55, 0xffffff] }, list = [];
-  for (let k = 0; k < 4000 && list.length < 210; k++) { const isle = L.ISLANDS[Math.floor(rnd() * 7)], a = rnd() * TAU, d = Math.sqrt(rnd()) * isle.r, x = isle.x + Math.cos(a) * d, z = isle.z + Math.sin(a) * d; if (!meadow(x, z)) continue; const c = tint[isle.id][Math.floor(rnd() * tint[isle.id].length)]; for (let i = 0; i < 4 + rnd() * 6; i++) { const p = x + (rnd() - 0.5) * 2, q = z + (rnd() - 0.5) * 2; if (meadow(p, q)) list.push([p, q, c, 0.85 + rnd() * 0.7]); } }
-  const m = new T.InstancedMesh(shape, fm, list.length), o = new T.Object3D(), c = new T.Color(); list.forEach(([x, z, k, q], i) => { o.position.set(x, L.ground(x, z), z); o.rotation.set((i % 5) * 0.05, i, 0); o.scale.setScalar(q); o.updateMatrix(); m.setMatrixAt(i, o.matrix); m.setColorAt(i, c.set(k)); }); m.receiveShadow = true; m.frustumCulled = false; scene.add(m);
+  const tint = { light: [0xffffff, 0xffa0b8, 0xffd75a], mill: [0xff8a5c, 0xffffff, 0xffd75a], castle: [0xb7a0ff, 0xffffff, 0x8fc8ff], books: [0xffffff, 0xff7a55, 0xfff0a0], bay: [0xff9fc0, 0xffffff, 0xffc75a], isletA: [0xff9fc0], isletB: [0xff6a55, 0xffffff] }, list = given ?? [];
+  if (!given) for (let k = 0; k < 4000 && list.length < 210; k++) { const isle = L.ISLANDS[Math.floor(rnd() * 7)], a = rnd() * TAU, d = Math.sqrt(rnd()) * isle.r, x = isle.x + Math.cos(a) * d, z = isle.z + Math.sin(a) * d; if (!meadow(x, z)) continue; const c = tint[isle.id][Math.floor(rnd() * tint[isle.id].length)]; for (let i = 0; i < 4 + rnd() * 6; i++) { const p = x + (rnd() - 0.5) * 2, q = z + (rnd() - 0.5) * 2; if (meadow(p, q)) list.push([p, q, c, 0.85 + rnd() * 0.7]); } }
+  const m = new T.InstancedMesh(shape, fm, list.length), o = new T.Object3D(), c = new T.Color(); list.forEach(([x, z, k, q, y], i) => { o.position.set(x, y ?? L.ground(x, z), z); o.rotation.set((i % 5) * 0.05, i, 0); o.scale.setScalar(q); o.updateMatrix(); m.setMatrixAt(i, o.matrix); m.setColorAt(i, c.set(k)); }); m.receiveShadow = true; given ? m.computeBoundingSphere() : (m.frustumCulled = false); scene.add(m); return m;
 }
 
 // ---- 树：树冠由许多朝向镜头的叶簇拼成，法线取自整团树冠，所以受光是圆的 ----
@@ -86,9 +87,16 @@ function leafTex() {
   for (let i = 0; i < 74; i++) { const a = rnd() * TAU, r = Math.sqrt(rnd()) * 92, x = 128 + Math.cos(a) * r, y = 128 + Math.sin(a) * r, q = 19 + rnd() * 9, v = Math.round(206 + (i / 74) * 49); k.save(); k.translate(x, y); k.rotate(a + (rnd() - 0.5) * 1.6); k.fillStyle = `rgb(${v},${v},${v})`; k.beginPath(); k.moveTo(-q, 0); k.quadraticCurveTo(-q * 0.1, -q * 1.05, q, 0); k.quadraticCurveTo(-q * 0.1, q * 1.05, -q, 0); k.fill(); k.restore(); }
   const t = new T.CanvasTexture(c); t.colorSpace = T.SRGBColorSpace; return t;
 }
-export function trees(scene, still, wood) {
-  const cards = [], blobs = group(scene), bm = new T.MeshBasicMaterial({ colorWrite: false, depthWrite: false }); let s = 31; const rnd = () => (s = (s * 16807) % 2147483647) / 2147483647, c = new T.Color(), c2 = new T.Color();
+// 叶簇收集器：puff 往里加一团树冠，done 把所有叶簇做成一批
+const bm = new T.MeshBasicMaterial({ colorWrite: false, depthWrite: false });
+export function canopy(scene, seed = 31) {
+  const cards = [], blobs = group(scene); let s = seed; const rnd = () => (s = (s * 16807) % 2147483647) / 2147483647, c = new T.Color(), c2 = new T.Color();
   const puff = (x, y, z, r, n, dark, light, ry = r * 0.9, size = 0.95) => { for (let i = 0; i < n; i++) { const u = 1 - (2 * (i + 0.5)) / n, a = i * 2.39996, q = Math.sqrt(1 - u * u), d = [Math.cos(a) * q, u, Math.sin(a) * q], k = 0.8 + rnd() * 0.22; cards.push([x + d[0] * r * k, y + d[1] * ry * k, z + d[2] * r * k, size * r * (0.62 + rnd() * 0.3), d, c.set(dark).lerp(c2.set(light), clamp(0.25 + d[1] * 0.45 + rnd() * 0.4)).getHex()]); } const b = mesh(blobs, new T.SphereGeometry(1, 10, 8), bm, x, y, z); b.scale.set(r * 1.05, ry * 1.05, r * 1.05); b.receiveShadow = false; b.userData.trace = c.set(dark).lerp(c2.set(light), 0.45).getHex(); };
+  const card = (x, y, z, r, d, h) => cards.push([x, y, z, r, d, h]);
+  return { puff, card, cards, rnd, done: (cull) => foliage(scene, cards, cull) };
+}
+export function trees(scene, still, wood) {
+  const { puff, cards, rnd, done } = canopy(scene), c = new T.Color(), c2 = new T.Color();
   for (const t of L.TREES) {
     const g = group(wood, t.x, t.y - 0.1, t.z), k = t.size; g.rotation.y = t.yaw; const at = (x, y, z) => { const a = Math.cos(t.yaw), b = Math.sin(t.yaw); return [t.x + (x * a + z * b) * k, t.y - 0.1 + y * k, t.z + (-x * b + z * a) * k]; };
     if (t.kind === 1) { lathe(g, C.wood3, 0, 0, 0, [[0.2 * k, 0], [0.12 * k, 0.4 * k], [0.08 * k, 2 * k], [0.01, 2.4 * k]], 10); for (let i = 0; i < 4; i++) { const r = (0.82 - i * 0.18) * k; puff(...at(0, 0.85 + i * 0.5, 0), r, 20 - i * 3, 0x1f6f5c, i > 1 ? 0x6fc07a : 0x4aa56c, r * 0.5, 0.95); } }
@@ -107,22 +115,26 @@ export function trees(scene, still, wood) {
   for (let k = 0, n = 0; k < 900 && n < 46; k++) { const i = L.ISLANDS[Math.floor(rnd() * 7)], a = rnd() * TAU, d = i.r * (0.5 + rnd() * 0.42), x = i.x + Math.cos(a) * d, z = i.z + Math.sin(a) * d, y = L.ground(x, z); if (y < 1.35 || L.slope(x, z)[2] > 0.5 || pathAt(x, z) < 2.2 || near(x, z).some((o) => !o.plank && L.inside(o, x, z, 1.1)) || [...L.FISH, ...L.TREATS, ...L.LITTERS, ...L.CHICKS, ...L.NPCS, ...L.PERCHES].some((o) => Math.hypot(o.x - x, o.z - z) < 2.2)) continue; n++;
     if (n % 3 === 0 || i.id === 'isletB') { for (let q = 0; q < 3; q++) { const u = x + (rnd() - 0.5) * 0.8, v = z + (rnd() - 0.5) * 0.8, h = 0.22 + rnd() * 0.3, w = L.ground(u, v); lathe(still, C.white, u, w - 0.03, v, [[h * 0.26, 0], [h * 0.18, h * 0.6], [h * 0.2, h]], 10); lathe(still, i.id === 'castle' ? 0x8a6fc9 : C.red, u, w + h * 0.8, v, [[h * 0.2, 0], [h * 0.85, -0.02], [h * 0.8, h * 0.3], [h * 0.4, h * 0.62], [0, h * 0.7]], 16); for (let e = 0; e < 4; e++) ball(still, C.white, u + Math.cos(e * 1.9) * h * 0.5, w + h * 1.3, v + Math.sin(e * 1.9) * h * 0.5, h * 0.1, h * 0.06, h * 0.1); } }
     else { const r = 0.5 + rnd() * 0.35, [dk, lt] = i.id === 'books' ? [0xb56a30, 0xf2c452] : i.id === 'castle' ? [0x2c7d62, 0x77c483] : [0x3a965a, 0xaadb66]; puff(x, y + r * 0.5, z, r, 18, dk, lt, r * 0.75, 0.9); if (n % 2) for (let q = 0; q < 6; q++) ball(still, i.id === 'bay' ? 0xff8fb0 : C.white, x + Math.cos(q * 1.05) * r * 0.85, y + r * (0.55 + (q % 3) * 0.25), z + Math.sin(q * 1.05) * r * 0.85, 0.06); } }
-  const g = new T.PlaneGeometry(1, 1), n = new Float32Array(cards.length * 3); const m = new T.InstancedMesh(g, paint({ map: leafTex(), alphaTest: 0.5, side: T.DoubleSide }, { veil: true, rim: 0.4, tweak: (q) => {
+  done();
+}
+let leaves;
+function foliage(scene, cards, cull = false) {
+  const c = new T.Color(), g = new T.PlaneGeometry(1, 1), n = new Float32Array(cards.length * 3); const m = new T.InstancedMesh(g, (leaves ??= paint({ map: leafTex(), alphaTest: 0.5, side: T.DoubleSide }, { veil: true, rim: 0.4, tweak: (q) => {
     q.vertexShader = q.vertexShader.replace('void main() {', 'attribute vec3 dir; uniform float time;\nvoid main() {').replace('#include <beginnormal_vertex>', 'vec3 objectNormal = dir;').replace('#include <defaultnormal_vertex>', 'vec3 transformedNormal = normalMatrix * normalize(dir + vec3(0., .25, 0.));')
       .replace('#include <project_vertex>', `vec4 ip = instanceMatrix * vec4(0., 0., 0., 1.); float sz = length(instanceMatrix[0].xyz), ph = ip.x * 3.1 + ip.y * 2.3 + ip.z * 1.7, ro = ph + sin(time * 1.4 + ip.x * .4 + ip.z * .3) * .14;
       ip.xz += vec2(.05, .03) * sin(time * 1.3 + ip.x * .35 + ip.z * .22) * ip.y * .3; vec4 mvPosition = modelViewMatrix * ip; vec2 qv = position.xy * sz * 1.5; mvPosition.xy += mat2(cos(ro), -sin(ro), sin(ro), cos(ro)) * qv; mvPosition.z += sz * .12; gl_Position = projectionMatrix * mvPosition;`);
     q.fragmentShader = q.fragmentShader.replace('#include <normal_fragment_begin>', 'float faceDirection = 1.; vec3 normal = normalize(vNormal); vec3 nonPerturbedNormal = normal;');
-  } }), cards.length), o = new T.Object3D();
-  cards.forEach(([x, y, z, r, d, h], i) => { o.position.set(x, y, z); o.scale.setScalar(r); o.updateMatrix(); m.setMatrixAt(i, o.matrix); m.setColorAt(i, c.set(h)); n.set(d, i * 3); }); g.setAttribute('dir', new T.InstancedBufferAttribute(n, 3)); m.frustumCulled = false; scene.add(m);
+  } })), cards.length), o = new T.Object3D();
+  cards.forEach(([x, y, z, r, d, h], i) => { o.position.set(x, y, z); o.scale.setScalar(r); o.updateMatrix(); m.setMatrixAt(i, o.matrix); m.setColorAt(i, c.set(h)); n.set(d, i * 3); }); g.setAttribute('dir', new T.InstancedBufferAttribute(n, 3)); if (cull) { m.computeBoundingSphere(); m.boundingSphere.radius += 2; } else m.frustumCulled = false; scene.add(m); return m;
 }
-const frond = (() => { // 棕榈叶：一根弯下来的叶柄，两边是一片片小叶
+export const frond = (() => { // 棕榈叶：一根弯下来的叶柄，两边是一片片小叶
   const P = [], N = [], K = [], I = [], c = new T.Color(), a = new T.Color(0x3f9b52), b = new T.Color(0xa4d95e); for (let s = -1; s <= 1; s += 2) for (let i = 0; i < 11; i++) { const t = i / 11, w = 0.44 * Math.sin(Math.min(1, t * 1.05 + 0.2) * Math.PI) + 0.07, at = (u, v) => [u * 1.35 * (1 - u * 0.12), 0.34 * Math.sin(u * 2.1) - 0.62 * u * u - v * v * 0.55, v]; const p = [at(t, 0), at(Math.min(1.06, t + 0.2), 0), at(t + 0.17, s * w)], k = P.length / 3; for (const [j, q] of p.entries()) { P.push(...q); N.push(-0.15 + t * 0.3, 0.95, s * 0.3); c.copy(a).lerp(b, j === 2 ? 0.95 : 0.2 + t * 0.4); K.push(c.r, c.g, c.b); } I.push(k, k + 1, k + 2, k, k + 2, k + 1); }
   const g = new T.BufferGeometry(); g.setAttribute('position', new T.Float32BufferAttribute(P, 3)); g.setAttribute('normal', new T.Float32BufferAttribute(N, 3)); g.setAttribute('color', new T.Float32BufferAttribute(K, 3)); g.setIndex(I); return g;
 })();
 
 // ---- 海 ----
 export function water(scene) {
-  const n = L.SIZE + 1, tex = new T.DataTexture(L.HEIGHTS, n, n, T.RedFormat, T.FloatType); tex.magFilter = tex.minFilter = T.NearestFilter; tex.needsUpdate = true;
+  const n = FAR * 2 + 1, all = new Float32Array(WIDE), k = L.SIZE + 1; for (let j = 0; j < k; j++) for (let i = 0; i < k; i++) all[(j + FAR - L.HALF) * n + i + FAR - L.HALF] = L.HEIGHTS[j * k + i]; const tex = new T.DataTexture(all, n, n, T.RedFormat, T.FloatType); tex.magFilter = tex.minFilter = T.NearestFilter; tex.needsUpdate = true;
   const m = new T.ShaderMaterial({ transparent: true, uniforms: { map: { value: tex }, time: shared.time, sea: { value: new T.Color() }, deep: { value: new T.Color() }, fogc: { value: new T.Color() }, sunc: { value: new T.Color() }, sund: { value: new T.Vector3() }, far: { value: 1 }, adv: { value: 0 }, scol: { value: null }, sdep: { value: null }, ivp: { value: new T.Matrix4() }, vp: { value: new T.Matrix4() }, res: { value: new T.Vector2(1, 1) }, top: { value: new T.Color() }, mid: { value: new T.Color() }, frame: { value: 0 }, ...light },
     vertexShader: 'varying vec3 w;void main(){vec4 p=modelMatrix*vec4(position,1.);w=p.xyz;gl_Position=projectionMatrix*viewMatrix*p;}',
     fragmentShader: `varying vec3 w;uniform sampler2D map;uniform float time,far;uniform vec3 sea,deep,fogc,sunc,sund,top,mid;uniform int adv;uniform sampler2D scol;uniform highp sampler2D sdep;uniform mat4 ivp,vp;uniform vec2 res;uniform float frame;
@@ -137,12 +149,12 @@ export function water(scene) {
     float ht;vec3 hn,hc;if(trace(o,d,150.,false,ht,hn,hc))return mix(lit(o+d*ht,hn,hc),fogc,smoothstep(70.,230.,ht));
     #endif
     if(end.x>0.&&textureLod(sdep,end,0.).r>=1.)return textureLod(scol,end,0.).rgb;return heaven(d);}
-    float hh(vec2 i){return texture2D(map,(clamp(i,0.,150.)+.5)/151.).r;}
-    float height(vec2 p){p+=75.;vec2 i=floor(p),f=fract(p);f=f*f*(3.-2.*f);return mix(mix(hh(i),hh(i+vec2(1,0)),f.x),mix(hh(i+vec2(0,1)),hh(i+vec2(1,1)),f.x),f.y);}
+    float hh(vec2 i){return texture2D(map,(clamp(i,0.,360.)+.5)/361.).r;}
+    float height(vec2 p){p+=180.;vec2 i=floor(p),f=fract(p);f=f*f*(3.-2.*f);return mix(mix(hh(i),hh(i+vec2(1,0)),f.x),mix(hh(i+vec2(0,1)),hh(i+vec2(1,1)),f.x),f.y);}
     vec2 h2(vec2 p){return fract(sin(vec2(dot(p,vec2(127.1,311.7)),dot(p,vec2(269.5,183.3))))*43758.5);}
     float vn(vec2 p){vec2 i=floor(p),f=fract(p);f=f*f*(3.-2.*f);return mix(mix(h2(i).x,h2(i+vec2(1,0)).x,f.x),mix(h2(i+vec2(0,1)).x,h2(i+vec2(1,1)).x,f.x),f.y);}
     float cell(vec2 p){vec2 i=floor(p),f=fract(p);float a=8.,b=8.;for(int y=-1;y<=1;y++)for(int x=-1;x<=1;x++){vec2 g=vec2(x,y),o=h2(i+g);o=.5+.42*sin(time*.7+6.28*o);float d=length(g+o-f);if(d<a){b=a;a=d;}else if(d<b)b=d;}return b-a;}
-    void main(){float inb=step(max(abs(w.x),abs(w.z)),74.);float h=mix(-3.,height(w.xz),inb);float dist=length(w-cameraPosition),nearK=1.-smoothstep(35.,95.,dist);vec3 view=normalize(cameraPosition-w);
+    void main(){float inb=step(max(abs(w.x),abs(w.z)),179.);float h=mix(-3.,height(w.xz),inb);float dist=length(w-cameraPosition),nearK=1.-smoothstep(35.,95.,dist);vec3 view=normalize(cameraPosition-w);
     float big=vn(w.xz*.05+time*.03);float swell=vn(w.xz*.22+vec2(time*.16,-time*.1));
     vec3 c=mix(deep,sea,smoothstep(-3.1,-.9,h+big*.7-.35));c=mix(c,sea*1.12+.03,step(.56,big*.55+swell*.45)*.16);
     vec3 shoal=mix(sea,vec3(.78,1.,.86)*(.25+.75*max(sea.g*1.5,sea.b)),.62);c=mix(c,shoal,smoothstep(-1.25,-.1,h));
@@ -159,7 +171,7 @@ export function water(scene) {
     gl_FragColor=vec4(c,adv>0?smoothstep(.03,-.03,h-.0):mix(.8,1.,smoothstep(-.15,-1.6,h)));
     #include <colorspace_fragment>
     }` });
-  const o = new T.Mesh(new T.PlaneGeometry(720, 720), m); o.rotation.x = -Math.PI / 2; o.position.y = -0.02; o.renderOrder = 1; o.layers.set(1); scene.add(o); return m;
+  const o = new T.Mesh(new T.PlaneGeometry(1000, 1000), m); o.rotation.x = -Math.PI / 2; o.position.y = -0.02; o.renderOrder = 1; o.layers.set(1); scene.add(o); return m;
 }
 
 // ---- 天：渐变、太阳月亮、星星，和一圈画出来的积云 ----
@@ -190,6 +202,6 @@ export function horizon(scene) { const g = group(scene); for (let i = 0; i < 9; 
 // 空气里的东西：白天是花粉，天黑了是萤火虫
 export function motes(scene) {
   const n = low ? 90 : 200, p = new Float32Array(n * 3); for (let i = 0; i < n * 3; i++) p[i] = Math.random(); const g = new T.BufferGeometry(); g.setAttribute('position', new T.BufferAttribute(p, 3));
-  const m = new T.ShaderMaterial({ transparent: true, depthWrite: false, blending: T.AdditiveBlending, uniforms: { time: shared.time, map: { value: dot }, night: { value: 0 }, cat: shared.cat }, vertexShader: 'uniform float time,night;uniform vec3 cat;varying float a;void main(){vec3 s=vec3(34.,9.,34.);vec3 q=position*s+vec3(sin(time*.4+position.y*40.)*1.2+time*.35*(1.-night),sin(time*.6+position.x*50.)*.6,cos(time*.35+position.x*30.)*1.2);q=mod(q-cat,s)-s*.5+cat;q.y+=3.;vec4 p=viewMatrix*vec4(q,1.);a=mix(.5,smoothstep(.1,.9,sin(time*1.7+position.z*60.)),night)*smoothstep(0.,3.,-p.z);gl_PointSize=mix(46.,120.,night)*(.4+position.z*.7)/-p.z;gl_Position=projectionMatrix*p;}', fragmentShader: 'uniform sampler2D map;uniform float night;varying float a;void main(){float t=texture2D(map,gl_PointCoord).a*a;gl_FragColor=vec4(mix(vec3(1.,.95,.75)*.6,vec3(.95,1.,.35)*1.6,night)*t,t);}' });
+  const m = new T.ShaderMaterial({ transparent: true, depthWrite: false, blending: T.AdditiveBlending, uniforms: { time: shared.time, map: { value: dot }, night: { value: 0 }, cat: shared.cat, fall: { value: 0 }, tint: { value: new T.Color(1, 1, 1) } }, vertexShader: 'uniform float time,night,fall;uniform vec3 cat;varying float a;void main(){vec3 s=vec3(34.,9.,34.);vec3 q=position*s+vec3(sin(time*.4+position.y*40.)*1.2+time*.35*(1.-night),sin(time*.6+position.x*50.)*.6,cos(time*.35+position.x*30.)*1.2);q.y-=time*fall*(.7+position.x*.6);q=mod(q-cat,s)-s*.5+cat;q.y+=3.;vec4 p=viewMatrix*vec4(q,1.);a=mix(.5+abs(fall)*.25,smoothstep(.1,.9,sin(time*1.7+position.z*60.)),night*step(abs(fall),.01))*smoothstep(0.,3.,-p.z);gl_PointSize=mix(46.+20.*min(abs(fall),1.),120.,night*step(abs(fall),.01))*(.4+position.z*.7)/-p.z;gl_Position=projectionMatrix*p;}', fragmentShader: 'uniform sampler2D map;uniform float night,fall;uniform vec3 tint;varying float a;void main(){float t=texture2D(map,gl_PointCoord).a*a;vec3 c=abs(fall)>.01?tint:mix(vec3(1.,.95,.75)*.6,vec3(.95,1.,.35)*1.6,night);gl_FragColor=vec4(c*t,t);}' });
   const o = new T.Points(g, m); o.frustumCulled = false; o.renderOrder = 3; scene.add(o); return m;
 }

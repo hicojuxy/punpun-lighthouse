@@ -17,11 +17,11 @@ export class Post {
     this.view = { depth: V(null), ivp: V(new T.Matrix4()), vp: V(new T.Matrix4()), eyeP: V(new T.Vector3()), frame: V(0), px: V(new T.Vector2()) };
     this.pick = mk('uniform sampler2D map;uniform vec2 px;void main(){vec3 c=vec3(0.);for(int i=0;i<4;i++){vec2 o=vec2(float(i%2)-.5,float(i/2)-.5)*2.;vec3 s=min(texture(map,u+o*px).rgb,4.);float l=max(s.r,max(s.g,s.b));c+=s*smoothstep(.82,1.5,l);}o0=vec4(c*.25,1.);}', { map: V(null), px: V(new T.Vector2()) });
     this.blur = mk('uniform sampler2D map;uniform vec2 px;void main(){vec4 c=texture(map,u)*.227;c+=(texture(map,u+px*1.385)+texture(map,u-px*1.385))*.316;c+=(texture(map,u+px*3.23)+texture(map,u-px*3.23))*.0703;o0=c;}', { map: V(null), px: V(new T.Vector2()) });
-    this.mix = mk(`uniform sampler2D map,b0,b1,b2,shafts;uniform float night,iris,bloom,shaftK;uniform vec2 eye;uniform float aspect;
+    this.mix = mk(`uniform sampler2D map,b0,b1,b2,shafts;uniform float night,iris,bloom,shaftK,gray;uniform vec2 eye;uniform float aspect;
       void main(){vec3 c=texture(map,u).rgb;c+=texture(shafts,u).rgb*shaftK;vec3 b=texture(b0,u).rgb*.4+texture(b1,u).rgb*.5+texture(b2,u).rgb*.6;c+=b*mix(.5,.95,night)*bloom;
-      c=mix(c,1.-exp(-c*1.25),smoothstep(.65,1.4,max(c.r,max(c.g,c.b))));float l=dot(c,vec3(.3,.59,.11));c=mix(vec3(l),c,1.05);c=mix(c*vec3(.95,.97,1.1),c*vec3(1.035,1.01,.94),smoothstep(.05,.6,l));
+      c=mix(c,1.-exp(-c*1.25),smoothstep(.65,1.4,max(c.r,max(c.g,c.b))));float l=dot(c,vec3(.3,.59,.11));c=mix(vec3(l),c,1.05-gray*.72);c=mix(c,vec3(l*.72+.1,l*.72+.1,l*.74+.125),gray*.22);c=mix(c*vec3(.95,.97,1.1),c*vec3(1.035,1.01,.94),smoothstep(.05,.6,l));
       vec2 v=u-.5;c*=1.-dot(v,v)*mix(.34,.6,night);vec2 e=(u-eye)*vec2(aspect,1.);float d=length(e);c=mix(vec3(.0085,.06,.082),c,1.-smoothstep(iris-.004,iris,d));
-      c=clamp(c,0.,1.);o0=vec4(mix(c*12.92,1.055*pow(c,vec3(.41666))-.055,step(.0031308,c)),1.);}`, { map: V(null), b0: V(this.a[0].texture), b1: V(this.a[1].texture), b2: V(this.a[2].texture), shafts: V(null), shaftK: V(0), bloom: V(1), night: V(0), iris: V(3), eye: V(new T.Vector2(0.5, 0.5)), aspect: V(1) });
+      c=clamp(c,0.,1.);o0=vec4(mix(c*12.92,1.055*pow(c,vec3(.41666))-.055,step(.0031308,c)),1.);}`, { map: V(null), b0: V(this.a[0].texture), b1: V(this.a[1].texture), b2: V(this.a[2].texture), shafts: V(null), shaftK: V(0), bloom: V(1), night: V(0), gray: V(0), iris: V(3), eye: V(new T.Vector2(0.5, 0.5)), aspect: V(1) });
     // 高分辨率下多重采样太贵，改在最后沿边缘抹平
     this.fxaa = mk(`uniform sampler2D map;uniform vec2 px;float L(vec2 q){return dot(textureLod(map,q,0.).rgb,vec3(.3,.59,.11));}
       void main(){vec3 m=texture(map,u).rgb;float a=L(u+px*vec2(-1.,-1.)),b=L(u+px*vec2(1.,-1.)),c=L(u+px*vec2(-1.,1.)),d=L(u+px*vec2(1.,1.)),e=dot(m,vec3(.3,.59,.11)),lo=min(e,min(min(a,b),min(c,d))),hi=max(e,max(max(a,b),max(c,d)));

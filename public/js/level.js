@@ -47,8 +47,12 @@ const N = SIZE + 1;
 export const HEIGHTS = new Float32Array(N * N);
 for (let j = 0; j < N; j++) for (let i = 0; i < N; i++) HEIGHTS[j * N + i] = shape(i - HALF, j - HALF);
 
+// 远海（far.js）加载后接到这里；服务器只用近海，不加载远海
+export const sea = { half: HALF, ground: null, drafts: [], lava: [] };
+
 // 按画出来的三角面取高度，脚才会正好踩在面上
 export function ground(x, z) {
+  if (sea.ground && (Math.abs(x) >= HALF || Math.abs(z) >= HALF)) return sea.ground(x, z);
   const u = clamp(x + HALF, 0, SIZE - 1e-4), v = clamp(z + HALF, 0, SIZE - 1e-4);
   const i = Math.floor(u), j = Math.floor(v), a = u - i, b = v - j, k = j * N + i;
   const p = HEIGHTS[k], q = HEIGHTS[k + 1], r = HEIGHTS[k + N], s = HEIGHTS[k + N + 1];
@@ -64,6 +68,17 @@ export function slope(x, z) {
 export const solids = [];
 export function box(x, z, hx, hz, y0, y1, extra = {}) { const s = { kind: 'box', x, z, hx, hz, y0, y1, yaw: 0, ...extra }; solids.push(s); return s; }
 export function post(x, z, r, y0, y1, extra = {}) { const s = { kind: 'cyl', x, z, r, y0, y1, ...extra }; solids.push(s); return s; }
+
+// 按 8 米一格索引碰撞体，地图再大也只查身边几个
+const cells = new Map(), key = (i, j) => (i + 64) * 128 + j + 64; let counted = -1;
+export function near(x, z) {
+  if (counted !== solids.length) {
+    cells.clear(); counted = solids.length;
+    for (const s of solids) { const r = (s.r ?? (s.yaw ? Math.hypot(s.hx, s.hz) : Math.max(s.hx, s.hz))) + 1.5; for (let i = Math.floor((s.x - r) / 8); i <= Math.floor((s.x + r) / 8); i++) for (let j = Math.floor((s.z - r) / 8); j <= Math.floor((s.z + r) / 8); j++) { const k = key(i, j); if (!cells.has(k)) cells.set(k, []); cells.get(k).push(s); } }
+  }
+  return cells.get(key(Math.floor(x / 8), Math.floor(z / 8))) ?? NONE;
+}
+const NONE = [];
 
 export const HOME = { x: -7, z: 18, y: 2.1 };
 box(HOME.x, HOME.z, 2.7, 2.3, 0, HOME.y + 3.3);
@@ -127,7 +142,7 @@ bridge('light', 'mill'); bridge('light', 'castle', 3); bridge('light', 'books');
 // 某处最高的落脚面
 export function surface(x, z) {
   let y = ground(x, z);
-  for (const s of solids) if (s.y1 > y && inside(s, x, z, 0)) y = s.y1;
+  for (const s of near(x, z)) if (s.y1 > y && inside(s, x, z, 0)) y = s.y1;
   return y;
 }
 export function local(s, x, z) {
