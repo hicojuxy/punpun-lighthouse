@@ -16,6 +16,7 @@
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
 <meta name="apple-mobile-web-app-title" content="胖胖点灯">
 <link rel="apple-touch-icon" href="icon/192.png">
+<link rel="preload" href="js/boot.js" as="script" fetchpriority="high">
 <link rel="preload" href="font/guan.woff2" as="font" type="font/woff2" crossorigin>
 <link rel="stylesheet" href="style.css">
 <!-- 一次把模块全要来，省掉逐层发现的往返；网络远的时候差别很大 -->
@@ -74,7 +75,8 @@
 <div id="tags"></div>
 <output id="fps" hidden></output>
 
-<div id="boot"><svg viewBox="0 0 120 150" aria-hidden="true"><path class="ray" d="M60 38L-30 8v52zM60 38l90-30v52z"/><path class="w" d="M47 54h26l7 78H40z"/><path class="r" d="M45 74h30l1.800 20H43.200zM41.600 113h36.800l1.700 19H39.900zM46 32h28l-14-16z"/><path class="w" d="M42 50h36v5H42z"/><path class="m" d="M50 33h20v17H50z"/><path class="w" d="M30 132h60v5H30z"/></svg><b>正在划船上岛</b></div>
+<div id="boot" role="progressbar" aria-label="正在加载" aria-valuemin="0" aria-valuemax="100"><svg viewBox="0 0 120 150" aria-hidden="true"><path class="ray" d="M60 38L-30 8v52zM60 38l90-30v52z"/><path class="w" d="M47 54h26l7 78H40z"/><path class="r" d="M45 74h30l1.800 20H43.200zM41.600 113h36.800l1.700 19H39.900zM46 32h28l-14-16z"/><path class="w" d="M42 50h36v5H42z"/><path class="m" d="M50 33h20v17H50z"/><path class="w" d="M30 132h60v5H30z"/></svg><div id="bar"><i></i></div><p><b id="stage">正在划船上岛</b><span id="pct">0%</span></p><p id="bootTip"></p><button id="again" class="big" hidden>再试一次</button></div>
+<script src="js/boot.js"></script>
 
 <section id="title" hidden>
   <div class="logo"><h1 aria-label="胖胖点灯"><span aria-hidden="true">胖</span><span aria-hidden="true">胖</span><br aria-hidden="true"><span aria-hidden="true">点</span><span class="lamp" aria-hidden="true">灯</span></h1><p>灯塔灭了，夜里的船回不了家。<br>胖胖得找回五罐月光罐头。</p></div>

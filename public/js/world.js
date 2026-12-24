@@ -31,10 +31,16 @@ export class World {
     this.sun = new T.DirectionalLight(0xffffff, 2); this.sun.castShadow = true; this.sun.shadow.mapSize.set(1024, 1024); Object.assign(this.sun.shadow.camera, { left: -27, right: 27, top: 27, bottom: -27, near: 1, far: 140 }); this.sun.shadow.normalBias = 0.05; this.sun.shadow.bias = -0.0005; this.sun.shadow.radius = 2.2;
     this.amb = new T.HemisphereLight(0xffffff, 0xffe7d6, 2); this.scene.add(this.sun, this.sun.target, this.amb);
     this.live = []; this.puffs = []; this.iris = 3;
-    this.air = N.sky(this.scene); const land = (this.land = N.bake()); N.terrain(this.scene, land.tex); this.sea = N.water(this.scene); this.motes = N.motes(this.scene);
-    const still = group(this.scene), wood = group(this.scene); N.trees(this.scene, still, wood); N.flowers(this.scene, land); batch(wood, leafy, L.ISLANDS);
-    this.shore(still); this.bridges(still); this.dock(still); this.home(still); this.lighthouse(still); this.castle(still); this.mill(still); this.books(still); this.bay(still); this.items(still); batch(still, skin, L.ISLANDS); this.birds();
-    this.far = new FarLand(this); this.setTime(0, true);
+  }
+  *build() { // 一步一步搭，每步之间让进度条喘口气
+    yield '铺开大海和天空'; this.air = N.sky(this.scene); yield '捏出几座小岛'; const land = (this.land = yield* N.bake()); N.terrain(this.scene, land.tex); this.sea = N.water(this.scene); this.motes = N.motes(this.scene);
+    yield '种树，撒花'; const still = group(this.scene), wood = group(this.scene); N.trees(this.scene, still, wood); N.flowers(this.scene, land); batch(wood, leafy, L.ISLANDS); yield '搭桥，盖房子';
+    this.shore(still); this.bridges(still); this.dock(still); this.home(still); this.lighthouse(still); yield '搭桥，盖房子'; this.castle(still); this.mill(still); yield '搭桥，盖房子'; this.books(still); this.bay(still); yield '叫醒岛上的居民'; yield* this.items(still); batch(still, skin, L.ISLANDS); this.birds();
+    this.far = new FarLand(this); this.setTime(0, true); yield '给胖胖梳毛';
+  }
+  async compile(tell) { // 着色器交给显卡在后台编译，边编边报数
+    const r = this.renderer; r.setRenderTarget(this.post.main); const wait = r.compileAsync(this.scene, this.camera).catch(() => {}); r.setRenderTarget(null); let over = false; wait.then(() => { over = true; }); const t0 = performance.now(), list = [...r.info.programs];
+    while (!over && performance.now() - t0 < 15000) { let n = 0; for (const p of list) if (p.isReady()) n++; tell(n, list.length); await new Promise((ok) => setTimeout(ok, 60)); } tell(list.length, list.length);
   }
   moving(o, fn) { o.userData.live = true; this.live.push(fn); return o; }
 
@@ -143,7 +149,7 @@ export class World {
   }
   paw(p, c, x, y, z, r) { for (const [a, b, e] of [[0, -0.18, 0.44], [-0.52, 0.2, 0.19], [-0.2, 0.5, 0.2], [0.2, 0.5, 0.2], [0.52, 0.2, 0.19]]) ball(p, c, x + a * r, y + b * r, z, e * r, e * r * 0.88, 0.03); }
 
-  items(still) {
+  *items(still) {
     this.fish = L.FISH.map((f) => { const g = K.fish(this.scene); g.position.set(f.x, f.y + 0.75, f.z); return g; });
     this.treats = L.TREATS.map((f) => { const g = K.treat(this.scene); g.position.set(f.x, f.y, f.z); return g; });
     this.cans = Object.fromEntries(L.CANS.map((c) => { const g = K.can(this.scene); g.position.set(c.x, c.y, c.z); return [c.id, g]; }));
@@ -151,7 +157,7 @@ export class World {
     for (const o of L.solids) if (o.crate) { const h = o.y1 - o.y0, g = group(still, o.x, o.y1 - h / 2, o.z), w = o.hx * 2; box(g, 0xd99a55, 0, 0, 0, w - 0.08, h - 0.04, w - 0.08); for (const x of S2) for (const z of S2) box(g, C.wood, x * (w / 2 - 0.07), 0, z * (w / 2 - 0.07), 0.18, h, 0.18); for (const y of S2) for (const [a, b] of [[1, 0], [0, 1]]) for (const s of S2) box(g, C.wood, a ? 0 : s * (w / 2 - 0.05), y * (h / 2 - 0.09), a ? s * (w / 2 - 0.05) : 0, a ? w : 0.12, 0.17, a ? 0.12 : w); for (let i = 0; i < 4; i++) box(g, i % 2 ? 0xe3ab6c : 0xcf8d4a, (i - 1.5) * (w / 4), h / 2 - 0.04, 0, w / 4 - 0.02, 0.1, w - 0.14); for (const s of S2) this.paw(group(g, 0, 0, s * (w / 2 - 0.04)), C.white, 0, 0, 0, 0.3); }
     this.breakables = Object.fromEntries(L.BREAKABLES.map((b) => { const g = b.rock ? K.boulder(this.scene, b) : K.barrel(this.scene); g.position.set(b.x, b.y, b.z); return [b.id, g]; }));
     this.vases = Object.fromEntries(L.VASES.map((v, i) => { const g = K.vase(this.scene, i); g.position.set(v.x, v.y, v.z); return [v.id, g]; }));
-    this.npcs = Object.fromEntries(L.NPCS.map((n) => [n.id, K.person(this.scene, n)])); this.chicks = L.CHICKS.map((c) => { const g = K.chick(this.scene); g.position.set(c.x, c.y, c.z); return g; }); this.gull = K.gull(this.scene);
+    this.npcs = {}; for (const n of L.NPCS) { yield '叫醒岛上的居民'; this.npcs[n.id] = K.person(this.scene, n); } yield '叫醒岛上的居民'; this.chicks = L.CHICKS.map((c) => { const g = K.chick(this.scene); g.position.set(c.x, c.y, c.z); return g; }); this.gull = K.gull(this.scene);
   }
   can(p) { return K.can(p); }
   birds() { for (let i = 0; i < 7; i++) { const g = group(this.scene), w = S2.map((s) => { const q = group(g); const m = mesh(q, new T.SphereGeometry(1, 10, 6), C.white, s * 0.55, 0, 0); m.scale.set(0.6, 0.05, 0.2); m.castShadow = false; return q; }); ball(g, C.white, 0, 0, 0, 0.16, 0.14, 0.42).castShadow = false; this.live.push((t) => { const a = t * (0.12 + i * 0.013) + i * 1.3, R = 26 + i * 6; g.position.set(Math.cos(a) * R, 17 + i * 1.7 + Math.sin(t * 0.5 + i), 4 + Math.sin(a) * R); g.rotation.set(0, -a, 0.25); const f = Math.sin(t * 0.7 + i) > 0.1 ? Math.sin(t * 9 + i) * 0.55 : 0.12; w[0].rotation.z = -f; w[1].rotation.z = f; g.visible = this.clock < 5.2; }); } }

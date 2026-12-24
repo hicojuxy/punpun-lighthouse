@@ -23,7 +23,8 @@ const mem = { get(k) { try { return JSON.parse(localStorage.getItem(`punpun.${k}
 const fresh = () => ({ cans: [], fish: [], broken: [], chicks: [], met: {}, gate: false, gull: 0, reward: false, hat: 'none', time: 0, path: [], splits: {}, weight: 1, at: null, done: false, far: farFresh() });
 const clean = (d) => { const s = { ...fresh(), ...d }; for (const k of ['cans', 'fish', 'broken', 'chicks', 'path']) if (!Array.isArray(s[k])) s[k] = []; if (!s.met) s.met = {}; if (![1, 2, 3].includes(s.weight)) s.weight = 1; s.gull = Math.min(3, Math.max(0, s.gull | 0)); s.far = farClean(d?.far); return s; };
 
-const world = new World($('view')), cat = new Cat(world.scene);
+const boot = window.boot, breathe = () => new Promise((ok) => { let gone = false; const go = () => { if (!gone) { gone = true; ok(); } }; requestAnimationFrame(() => setTimeout(go)); setTimeout(go, 80); }); // 让出一帧，进度条才画得出来
+boot.at(56, '铺开大海和天空'); await breathe(); const world = new World($('view')); { let n = 0; for (const label of world.build()) { boot.at(57 + Math.min(16, n++ * 0.75), label); await breathe(); } } const cat = new Cat(world.scene);
 let S = fresh(), P = spawn(L.START), mode = 'title', t = 0, connected = false, sea = null, ghost = null;
 const cam = { yaw: Math.PI, pitch: 0.42, dist: 8.5, at: new T.Vector3(L.START.x, 2, L.START.z), hold: 0, shake: 0, near: 8.5 };
 const far = (a, b) => Math.hypot(a.x - b.x, a.z - b.z), near3 = (a, r, h = 1.6) => far(P, a) < r && Math.abs(P.y - a.y) < h;
@@ -31,11 +32,11 @@ const far = (a, b) => Math.hypot(a.x - b.x, a.z - b.z), near3 = (a, r, h = 1.6) 
 // ---- 小图：开场时给真模型拍的照片 ----
 
 const PIC = { weight: [], hat: {}, face: {}, form: {} }; let model = null;
-function photos() {
+function* photos() {
   PIC.can = world.snap(can(null, false), { size: 256, y: 0.58, h: 1.2, yaw: 0.1, up: 0.5 }); PIC.fish = world.snap(fishModel(null), { size: 128, y: 0, h: 1, yaw: Math.PI / 2 + 0.3 });
   const k = (model = new Cat(null)), pose = (w, y = 0) => { for (let i = 0; i < 40; i++) k.update(1 / 20, 1, { x: 0, y: 0, z: 0, yaw: y, weight: w, speed: 0, grounded: true, vy: 0 }); };
-  for (const w of [1, 2, 3]) { pose(w); PIC.weight[w] = world.snap(k.root, { y: 0.92, h: [0, 1.75, 1.95, 2.35][w], yaw: 0.3 }); } pose(1);
-  for (const h of L.HATS) { k.wear(h.id); PIC.hat[h.id] = world.snap(k.root, { y: 1.22, h: 1.5, yaw: 0.35 }); }
+  for (const w of [1, 2, 3]) { pose(w); PIC.weight[w] = world.snap(k.root, { y: 0.92, h: [0, 1.75, 1.95, 2.35][w], yaw: 0.3 }); } pose(1); yield;
+  for (const h of L.HATS) { k.wear(h.id); PIC.hat[h.id] = world.snap(k.root, { y: 1.22, h: 1.5, yaw: 0.35 }); } yield;
   for (const [id, y, h] of [['otter', 1.5, 1.7], ['crab', 0.85, 2.1], ['hen', 0.95, 1.45], ['frog', 1.2, 1.75], ['worm', 1.15, 1.75]]) PIC.face[id] = world.snap(world.npcs[id], { size: 320, y, h, yaw: 0.25, up: 0.08 });
   k.wear('none'); $('fish').querySelector('img').src = PIC.fish; $('found').querySelector('img').src = PIC.can;
 }
@@ -419,8 +420,9 @@ function frame(now, manual) {
 const adv = adventure({ world, cat, cam, el, touch, hint, enter, say, banner, lampRow, growth, toast, ask, shop, portrait, save, hud, meow: () => meow(P.weight), get S() { return S; }, get P() { return P; }, get t() { return t; }, get mode() { return mode; }, set mode(m) { mode = m; if (m === 'play') $('pad').hidden = !touch; else if (m === 'show') $('pad').hidden = true; }, tapForm: (i) => { tap.form = i; }, epilogue: () => say('夜里', ENDING, () => { banner('灯都亮了', '谢谢你陪胖胖走到这儿'); hint('现在飞多久都不会累了', 6); }, 'cat') });
 $('skill').onclick = () => { tap.skill = true; }; $('burst').onclick = () => { tap.burst = true; };
 addEventListener('resize', () => { world.resize(); setTimeout(() => world.resize(), 350); }); addEventListener('pagehide', save);
-useGfx(); photos(); A.mute(Boolean(mem.get('mute'))); apply(); world.setTime(3, true); $('resume').hidden = !mem.get('save'); if (mem.get('save')?.done) $('titleFar').hidden = true; if (mem.get('save')) { $('begin').classList.add('second'); $('begin').textContent = '重新出门'; }
+boot.at(74, '给胖胖拍证件照'); await breathe(); useGfx(); { let n = 0; for (const _ of photos()) { boot.at(76 + n++ * 2, '给胖胖拍证件照'); await breathe(); } } A.mute(Boolean(mem.get('mute'))); apply(); world.setTime(3, true); $('resume').hidden = !mem.get('save'); if (mem.get('save')?.done) $('titleFar').hidden = true; if (mem.get('save')) { $('begin').classList.add('second'); $('begin').textContent = '重新出门'; }
 $('title').hidden = false; $('hud').hidden = true; posture();
 if (location.hostname === 'localhost' && new URLSearchParams(location.search).has('debug')) window.game = { get P() { return P; }, get S() { return S; }, get mode() { return mode; }, L, tap, keys, cam, world, adv, cat, trail, begin, finish, gull, chicks, step: (n) => { for (let i = 0; i < n && mode === 'play'; i++) { t += 1 / 60; play(1 / 60); } }, frames: (n) => { for (let i = 0; i < n; i++) frame(last + 33, true); } };
-world.iris = 0; requestAnimationFrame((n) => { last = n; frame(n); requestAnimationFrame(() => { $('boot').remove(); wipe = { t: 0.42, fn: null }; }); });
+boot.at(81, '编译着色器'); await breathe(); await world.compile((n, all) => boot.at(81 + (n / all) * 14, `编译着色器 ${n}/${all}`)); boot.at(96, '开灯'); await breathe();
+world.iris = 0; last = performance.now(); frame(last, true); boot.at(98, '开灯'); await breathe(); await boot.done(); wipe = { t: 0.42, fn: null }; requestAnimationFrame((n) => { last = n; frame(n); });
 online.then((yes) => { connected = yes; if (!yes) { for (const b of [$('titlePass'), ...document.querySelectorAll('[data-do=paw], [data-do=pass]')]) b.hidden = true; return; } sea = new Sea(hear); if (mode !== 'title') sea.hi(myName(), S.hat); api('notes').then((d) => d.notes.forEach(addNote), () => {}); });

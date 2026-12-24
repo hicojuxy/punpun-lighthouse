@@ -19,11 +19,11 @@ const pathAt = (x, z) => { let d = 9; for (const [a, b, c, e] of PATHS) { const 
 
 // ---- 地面底色：一次画成一张大图，草也从这张图上取色 ----
 const M = 768, S = L.SIZE;
-export function bake() {
+export function* bake() {
   const img = new Uint8Array(M * M * 4), meadow = new Float32Array(M * M), c = new T.Color(), d = new T.Color(), H = (a) => a.map((x) => new T.Color(x));
   const grass = { light: H([0x74b75a, 0x97c965, 0x53a25e]), mill: H([0x8bbb58, 0xb9cd6a, 0x69a65a]), castle: H([0x4a9a68, 0x6bb274, 0x378464]), books: H([0xcfa748, 0xe3bd62, 0xb98a3f]), bay: H([0x67b97c, 0x92cd88, 0x48a279]) }; grass.isletA = grass.bay; grass.isletB = grass.castle;
   const [sand, sand2, wet, path, path2, cliff, cliff2, cobble, cobble2] = H([0xffe2ad, 0xf8d295, 0xe0b67e, 0xe9c48a, 0xd9ad72, 0xc99a78, 0xa87a68, 0xe3cfa8, 0xc9b28c]), K = L.CASTLE;
-  for (let j = 0; j < M; j++) for (let i = 0; i < M; i++) {
+  for (let j = 0; j < M; j++) { if (j % 110 === 109) yield '捏出几座小岛'; for (let i = 0; i < M; i++) {
     const x = ((i + 0.5) / M - 0.5) * S, z = ((j + 0.5) / M - 0.5) * S, y = L.ground(x, z), o = j * M + i; if (y < -2) { img[o * 4 + 3] = 255; continue; }
     const n1 = noise(x * 0.16 + 9, z * 0.16), n2 = noise(x * 0.9, z * 0.9 + 40), n3 = noise(x * 3.1 + 7, z * 3.1);
     let isle = 'light', best = 1e9; for (const s of L.ISLANDS) { const q = Math.hypot(x - s.x, z - s.z) - s.r; if (q < best) { best = q; isle = s.id; } }
@@ -35,7 +35,7 @@ export function bake() {
     const sl = L.slope(x, z)[2]; const cw = step(0.95, 1.2, sl + (n3 - 0.5) * 0.2); if (cw > 0) { d.copy(cliff).lerp(cliff2, step(0.45, 0.55, Math.sin(y * 5.2 + n1 * 5) * 0.5 + 0.5)); c.lerp(d, cw); } if (sl > 0.75) field = 0;
     if (field && clear.some(([a, b, q]) => Math.hypot(x - a, z - b) < q)) field = 0; let ao = 1; for (const s of near(x, z)) { if (s.plank || s.y0 > y + 1) continue; let q; if (s.kind === 'cyl') q = Math.hypot(x - s.x, z - s.z) - s.r; else { const [a, b] = L.local(s, x, z); q = Math.hypot(Math.max(0, Math.abs(a) - s.hx), Math.max(0, Math.abs(b) - s.hz)); } if (q < 0.25) field = 0; ao = Math.min(ao, 0.68 + 0.32 * step(-0.1, 0.9, q)); } c.multiplyScalar(ao);
     d.copy(c).convertLinearToSRGB(); img[o * 4] = clamp(d.r) * 255; img[o * 4 + 1] = clamp(d.g) * 255; img[o * 4 + 2] = clamp(d.b) * 255; img[o * 4 + 3] = 255; meadow[o] = field;
-  }
+  } }
   const tex = new T.DataTexture(img, M, M); tex.colorSpace = T.SRGBColorSpace; tex.magFilter = T.LinearFilter; tex.minFilter = T.LinearMipmapLinearFilter; tex.generateMipmaps = true; tex.anisotropy = 4; tex.needsUpdate = true;
   return { tex, color: (x, z, c) => { const o = (Math.min(M - 1, Math.max(0, Math.floor((z / S + 0.5) * M))) * M + Math.min(M - 1, Math.max(0, Math.floor((x / S + 0.5) * M)))) * 4; return c.setRGB(img[o] / 255, img[o + 1] / 255, img[o + 2] / 255, T.SRGBColorSpace); }, meadow: (x, z) => meadow[Math.floor((z / S + 0.5) * M) * M + Math.floor((x / S + 0.5) * M)] ?? 0 };
 }

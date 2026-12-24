@@ -1,5 +1,5 @@
 // 装成应用以后断网也能玩：有网时取最新的，取不到就用上次存下的
-const NAME = 'punpun-1', EXTRA = ['./', 'style.css', 'app.webmanifest', 'icon/192.png', 'js/bvh-worker.js', 'js/main.js', 'font/guan.woff2'];
+const NAME = 'punpun-1', EXTRA = ['./', 'style.css', 'app.webmanifest', 'icon/192.png', 'js/bvh-worker.js', 'js/boot.js', 'js/main.js', 'font/guan.woff2'];
 self.addEventListener('install', (e) => e.waitUntil((async () => {
   const html = await (await fetch('./', { cache: 'no-cache' })).text(), list = [...html.matchAll(/rel="modulepreload" href="([^"]+)"/g)].map((m) => m[1]), c = await caches.open(NAME);
   await c.addAll([...EXTRA, ...list].map((u) => new Request(u, { cache: 'no-cache' }))); await self.skipWaiting();
