@@ -124,3 +124,11 @@ a.big { text-decoration: none; justify-self: start; } #sheetBody a.big { min-hei
 @media (pointer: coarse) and (max-height: 500px) { #quest { top: 58px; left: auto; right: 124px; width: 220px; } #quest #questHead, #quest #todo { display: none; } #lives { top: 176px; } #toasts { top: 120px; } }
 @media (min-width: 1500px) and (min-height: 820px) { #toasts p { zoom: 1.15; } }
 @media (pointer: coarse) { #todo .job { display: none; } #quest:has(.job) #questHead { display: none; } #scaleName { margin-left: 12px; } }
+
+/* 小地图占左上角，其余往右让 */
+#radar { left: 18px; top: 14px; width: 158px; height: 158px; border-radius: 50%; cursor: pointer; box-shadow: 0 0 0 4px var(--deep), 0 0 0 6px var(--moon), 0 6px 14px #0d323c80; background: #1c6fae; } #stamps { left: 190px; } #stamps figure { width: 50px; font-size: 14px; } #stamps img { width: 50px; height: 42px; } #fish { left: 194px; top: 82px; } #lampRow { left: 192px; } #lampRow figure { width: 42px; } #pearls { left: 198px; top: 82px; } #clock { left: 284px; top: 84px; } #quest { top: 190px; }
+@media (hover: none), (pointer: coarse) { #radar { left: 12px; top: 10px; width: 84px; height: 84px; box-shadow: 0 0 0 3px var(--deep), 0 0 0 4.5px var(--moon); } #stamps { left: 106px; } #lampRow { left: 106px; } #fish { left: 110px; } #pearls { left: 110px; top: 60px; } #clock { left: 172px; top: 61px; } #scale, #hud.far #scale { top: 118px; } #lives { top: 164px; } #quest { top: 192px; } }
+@media (max-width: 760px) { #stamps figure, #lampRow figure { width: 30px; font-size: 11px; } #stamps img { width: 30px; height: 27px; } #fish { top: 56px; } #pearls { top: 58px; } #clock { top: 58px; } }
+@media (pointer: coarse) and (max-height: 500px) { #quest { top: 58px; } #lives { top: 164px; } }
+#pad [data-key=run] { display: block; left: 24px; bottom: 166px; width: 58px; height: 58px; font-size: 24px; }
+@media (pointer: coarse) and (max-height: 500px) { #pad [data-key=run] { left: 160px; bottom: 26px; } }
