@@ -6,7 +6,7 @@
 
 一款在浏览器里玩的 3D 开放海岛冒险。昨晚一阵大风，灯塔灭了。你扮演胖胖猫，先找回五罐月光罐头点亮灯塔，再张开一块桌布飞向远海，点亮另外五座灯，把迷路的云鲸领回家。
 
-手机默认横屏玩。也有[单文件的 Windows 版](https://punpun.punpunmaau.com/download/PunpunLighthouse.exe)；手机和 Mac 可以把网页装成应用，断网也能玩。
+手机默认横屏玩。也有[单文件的 Windows 版](https://punpun.punpunmaau.com/download/PunpunLighthouse.exe)；网页版第一次打开后会在后台把整个游戏（约 1.6 MB）存到本机，以后直接从本机打开，断网也能玩，有新版只补下变了的文件；手机和 Mac 还可以把它装成应用。
 
 ## 体重就是能力
 
@@ -113,7 +113,7 @@ npx wrangler deploy
 | `public/js/grow.js`、`mice.js` | 等级、任务、图鉴、教学和每一步的指引；夜里的老鼠 |
 | `public/js/nav.js`、`trail.js` | 认路，地上的爪印和小地图 |
 | `public/js/quest.js`、`adventure.js` | 第二章的剧情任务，以及把玩法串起来 |
-| `desktop/`、`public/sw.js` | Windows 单文件版（`desktop/build.ps1` 打包），网页离线缓存 |
+| `desktop/`、`public/sw.js` | Windows 单文件版（`desktop/build.ps1` 打包）；网页整包存本机，按 `desktop/pack.mjs` 生成的清单核对和更新 |
 | `public/js/quality.js` | 画质分档和自动选档 |
 | `public/js/trace.js`、`bvh.js`、`bvh-worker.js` | 光线追踪：搭包围盒树、在着色器里求交点 |
 | `public/js/audio.js` | 现场合成的音乐和音效 |

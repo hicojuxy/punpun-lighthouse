@@ -198,7 +198,15 @@ $('turnNo').onclick = () => { stay = true; posture(); };
 upright.addEventListener('change', posture); if (touch) for (const id of ['begin', 'resume', 'titleFar', 'endAgain']) $(id).addEventListener('click', () => { if (!stay) sideways(); });
 // ---- 本地版 ----
 let setup = null; addEventListener('beforeinstallprompt', (e) => { e.preventDefault(); setup = e; });
-if ('serviceWorker' in navigator && !local && location.hostname !== 'localhost') navigator.serviceWorker.register('sw.js').catch(() => {});
+if ('serviceWorker' in navigator && !local && location.hostname !== 'localhost') { // 整包在后台存到本机，进度写在标题画面
+  const sw = navigator.serviceWorker, tip = $('packed'), swap = $('packNew'), say = (s) => { tip.textContent = s; tip.hidden = !s; };
+  sw.addEventListener('message', ({ data: { pack, p } }) => {
+    if (pack === 'load') say(`正在存到本机 ${Math.floor(p * 100)}%，不耽误玩`); if (pack === 'later') say(sw.controller ? '已存在本机，断网也能玩' : '');
+    if (pack === 'ok' || pack === 'new') { say(pack === 'new' ? '' : '已存在本机，下次直接打开'); swap.hidden = pack !== 'new'; if (!/Firefox/.test(navigator.userAgent)) navigator.storage?.persist?.().catch(() => {}); } // 火狐会弹窗问，不打扰
+  });
+  swap.onclick = () => location.reload();
+  const had = sw.controller; had ? had.postMessage('check') : say('正在存到本机，不耽误玩'); sw.register('sw.js', { updateViaCache: 'none' }).then((r) => { (r.installing ?? r.waiting)?.addEventListener('statechange', (e) => { if (e.target.state === 'redundant' && !sw.controller) say(''); }); return sw.ready; }).then((r) => { if (!had) r.active.postMessage('check'); }).catch(() => had || say(''));
+}
 $('titleApp').hidden = local || matchMedia('(display-mode: standalone), (display-mode: fullscreen)').matches; $('titleApp').onclick = () => {
   const kids = [note('装好以后像普通游戏一样从图标打开，断网也能玩。存档跟着各自的版本走，用护照可以搬。')];
   if (setup) kids.push(el('button', { className: 'big', textContent: touch ? '装到手机桌面' : '装成应用', onclick: () => { setup.prompt(); setup = null; $('sheet').close(); } }));
