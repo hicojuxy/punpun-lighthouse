@@ -7,14 +7,14 @@
 <!-- 前后端分开部署时，把后端地址写在这里 -->
 <meta name="api" content="https://punpun.punpunmaau.com">
 <meta name="theme-color" content="#154551">
-<title>胖胖点灯</title>
+<title>胖胖历险记</title>
 <meta name="description" content="灯塔灭了。扮演胖胖猫走遍五座岛，找回五罐月光罐头。吃胖了力气大，瘦下来跳得高。">
 <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'><path d='M4 3l7 6h10l7-6v17q-3 9-12 9T4 20z' fill='%23f0a052'/><path d='M14 9h4l2 9q5 1 5 5-3 6-9 6t-9-6q0-4 5-5z' fill='%23fff6e4'/><path d='M7 14l7 3M25 14l-7 3' stroke='%23452430' stroke-width='2'/><circle cx='11' cy='18' r='2.200' fill='%23452430'/><circle cx='21' cy='18' r='2.200' fill='%23452430'/><path d='M14 21h4l-2 2z' fill='%23ee6a5c'/></svg>">
 <link rel="manifest" href="app.webmanifest">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
-<meta name="apple-mobile-web-app-title" content="胖胖点灯">
+<meta name="apple-mobile-web-app-title" content="胖胖历险记">
 <link rel="apple-touch-icon" href="icon/192.png">
 <link rel="preload" href="js/boot.js" as="script" fetchpriority="high">
 <link rel="preload" href="font/guan.woff2" as="font" type="font/woff2" crossorigin>
@@ -30,6 +30,7 @@
 <link rel="modulepreload" href="js/build.js">
 <link rel="modulepreload" href="js/cat.js">
 <link rel="modulepreload" href="js/cast.js">
+<link rel="modulepreload" href="js/courier.js">
 <link rel="modulepreload" href="js/bvh.js">
 <link rel="modulepreload" href="js/trace.js">
 <link rel="modulepreload" href="js/far.js">
@@ -71,7 +72,7 @@
   <symbol id="i-aim" viewBox="0 0 24 24"><path class="solid" d="M12 2.500l7 18-7-4.500-7 4.500z"/></symbol>
 </defs></svg>
 
-<canvas id="view" aria-label="胖胖点灯，三维冒险游戏"></canvas>
+<canvas id="view" aria-label="胖胖历险记，三维冒险游戏"></canvas>
 <div id="tags"></div>
 <output id="fps" hidden></output>
 
@@ -79,9 +80,9 @@
 <script src="js/boot.js"></script>
 
 <section id="title" hidden>
-  <div class="logo"><h1 aria-label="胖胖点灯"><span aria-hidden="true">胖</span><span aria-hidden="true">胖</span><br aria-hidden="true"><span aria-hidden="true">点</span><span class="lamp" aria-hidden="true">灯</span></h1><p>灯塔灭了，夜里的船回不了家。<br>胖胖得找回五罐月光罐头。</p></div>
+  <div class="logo"><h1 aria-label="胖胖历险记"><span aria-hidden="true">胖</span><span aria-hidden="true">胖</span><br aria-hidden="true"><span aria-hidden="true">历</span><span aria-hidden="true">险</span><span class="lamp" aria-hidden="true">记</span></h1><p>灯塔灭了，夜里的船回不了家。<br>胖胖得找回五罐月光罐头。</p></div>
   <nav><button id="resume" class="big" hidden><svg><use href="#i-play"/></svg>接着走</button><button id="begin" class="big"><svg><use href="#i-paw"/></svg>出门</button><div class="links"><button id="titleRanks"><svg><use href="#i-cup"/></svg>最快的猫</button><button id="titleFar"><svg><use href="#i-wing"/></svg><span>直接去远海</span></button><button id="titlePass"><svg><use href="#i-pass"/></svg>用护照继续</button><button id="titleGfx"><svg><use href="#i-gem"/></svg>画质</button><button id="titleApp"><svg><use href="#i-down"/></svg>本地版</button></div><div id="packBar"><p id="packed" role="status" hidden></p><button id="packNew" hidden>新版已经下好，点这里换上</button></div></nav>
-  <ul class="keys"><li><kbd>W</kbd><kbd>A</kbd><kbd>S</kbd><kbd>D</kbd>走</li><li><kbd>空格</kbd>跳</li><li><kbd>J</kbd>挥爪，空中按是坐下去</li><li><kbd>E</kbd>喵、说话</li><li><kbd>拖动鼠标</kbd>转视角</li><li><kbd>按住 Shift</kbd>冲刺</li><li class="late"><kbd>Q</kbd><kbd>R</kbd>技能</li><li class="late"><kbd>1</kbd>到<kbd>5</kbd>变身</li><li class="late"><kbd>T</kbd>任务</li><li class="late"><kbd>B</kbd>图鉴</li></ul>
+  <ul class="keys"><li><kbd>W</kbd><kbd>A</kbd><kbd>S</kbd><kbd>D</kbd>走</li><li><kbd>空格</kbd>跳</li><li><kbd>J</kbd>挥爪，空中按是坐下去</li><li><kbd>E</kbd>喵、说话</li><li><kbd>拖动鼠标</kbd>转视角</li><li><kbd>按住 Shift</kbd>冲刺</li><li class="late"><kbd>Q</kbd><kbd>R</kbd>技能</li><li class="late"><kbd>1</kbd>到<kbd>5</kbd>变身</li><li class="late"><kbd>T</kbd>任务与接力</li><li class="late"><kbd>B</kbd>图鉴</li></ul>
 </section>
 
 <div id="hud" hidden>

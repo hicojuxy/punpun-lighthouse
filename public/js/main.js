@@ -1,3 +1,4 @@
+import { makeCourier, routes } from './courier.js';
 import * as L from './level.js';
 import { step, spawn, HEIGHT } from './physics.js';
 import { World } from './world.js';
@@ -20,6 +21,7 @@ import { guide, level, title, LESSONS, INTRO, JOBS, jobText, BOOK, seen, pageDon
 const $ = (id) => document.getElementById(id), touch = matchMedia('(pointer: coarse)').matches;
 const el = (tag, props = {}, ...kids) => { const n = Object.assign(document.createElement(tag), props); n.append(...kids); return n; };
 const mem = { get(k) { try { return JSON.parse(localStorage.getItem(`punpun.${k}`)); } catch { return null; } }, set(k, v) { try { localStorage.setItem(`punpun.${k}`, JSON.stringify(v)); } catch { /* 存不下就算了 */ } } };
+const relay = makeCourier(L.NPCS, WAYS, mem, toast);
 const fresh = () => ({ cans: [], fish: [], broken: [], chicks: [], met: {}, gate: false, gull: 0, reward: false, hat: 'none', time: 0, path: [], splits: {}, weight: 1, at: null, done: false, far: farFresh() });
 const clean = (d) => { const s = { ...fresh(), ...d }; for (const k of ['cans', 'fish', 'broken', 'chicks', 'path']) if (!Array.isArray(s[k])) s[k] = []; if (!s.met) s.met = {}; if (![1, 2, 3].includes(s.weight)) s.weight = 1; s.gull = Math.min(3, Math.max(0, s.gull | 0)); s.far = farClean(d?.far); return s; };
 
@@ -60,6 +62,7 @@ function apply() { // 按存档摆好世界
 }
 function save() { if (mode === 'title') return; S.weight = P.form ? adv.belly : P.weight; S.at = [P.safe.x, P.safe.y, P.safe.z]; mem.set('save', S); }
 function begin(data) {
+  relay.stop();
   S = clean(data); P = spawn(S.at ? { x: S.at[0], y: S.at[1], z: S.at[2] } : L.START, S.weight); if (S.done && P.y < 0) Object.assign(P, { x: WAYS[0].x, y: WAYS[0].y, z: WAYS[0].z + 1.5 }); treatWait.fill(0);
   Object.assign(cam, { yaw: 0, pitch: 0.4 }); cam.at.set(P.x, P.y + 1.2, P.z); mode = 'play'; apply();
   here = ''; $('title').hidden = $('ending').hidden = true; $('hud').hidden = false; $('pad').hidden = !touch; A.start(); running = false; hint(data ? '' : touch ? '左边摇杆走路，拖动画面转视角' : 'WASD 走路，空格跳，拖动鼠标转视角', 6); $('tags').replaceChildren(); growth(); if (!data && !ghost) { cam.yaw = 0.5; say('昨天夜里', INTRO, () => hint('先活动活动手脚，再去找老獭', 5), 'cat'); }
@@ -79,7 +82,7 @@ function hud() {
   const pic = $('scale').querySelector('img'), look = P.form ?? String(P.weight), [name, about] = P.form ? [FORMS[P.form].name, FORMS[P.form].note] : FAT[P.weight]; $('scale').classList.toggle('formed', Boolean(P.form)); if (pic.dataset.w !== look) { pic.dataset.w = look; pic.src = P.form ? portrait(P.form) : PIC.weight[P.weight]; replay($('scale'), 'bump'); setTimeout(() => $('scale').classList.remove('bump'), 260); } $('scale').querySelectorAll('.pips i').forEach((q, i) => { q.className = i < P.weight ? 'on' : ''; }); $('scaleName').textContent = name; $('scaleNote').textContent = about; $('scale').setAttribute('aria-label', P.form ? `变身：${name}` : `体重：${name}`);
 }
 // 眼下这一步：第一章和远海都从这里问，界面和标记都用它
-const now = () => { if (S.done) { const [text, at, tip] = adv.aim(); return { text, at, tip }; } return guide(S, P, { treats: L.TREATS.filter((_, i) => treatWait[i] <= 0), gull, can: gull.can }); };
+const now = () => { if (relay.running) return relay.aim(); if (S.done) { const [text, at, tip] = adv.aim(); return { text, at, tip }; } return guide(S, P, { treats: L.TREATS.filter((_, i) => treatWait[i] <= 0), gull, can: gull.can }); };
 const KEYS = { 'WASD': '摇杆', '空格': '跳', 'E': '用', 'J': '爪', 'Q': '技能', 'M': '地图', 'T': '任务', 'B': '图鉴' };
 const rich = (s) => (s ?? '').split(/(\[[^\]]+\])/).filter(Boolean).map((x) => { if (x[0] !== '[') return x; const k = x.slice(1, -1); return touch ? `“${KEYS[k] ?? (/^\d$/.test(k) ? '右边第 ' + k + ' 个头像' : k)}”` : el('kbd', { textContent: k }); });
 let tipNow = '', jobsKey = '';
@@ -109,8 +112,24 @@ function shop() { // 狐狸阿金：花珍珠把某一种样子磨得更利
   const s = S.far, rows = ORDER.filter((id) => id === 'cat' || s.forms.includes(id)).map((id) => { const l = s.lv[id] ?? 0, cost = PRICE[l], b = el('button', { textContent: cost ? `${cost} 珍珠` : '磨到头了', disabled: !cost || s.pearls < cost, onclick: () => { s.pearls -= cost; s.lv[id] = l + 1; sfx.solve(); save(); hud(); shop(); } }); return el('li', {}, el('img', { src: portrait(id), alt: '' }), el('div', {}, el('b', { textContent: `${FORMS[id].name}　${l} 级` }), el('span', { textContent: `伤害 ${Math.round(100 + l * 35)}%` })), b); });
   sheet('阿金的铺子', note(`你有 ${s.pearls} 颗珍珠。磨一次爪子，那一种样子的伤害多三成半。`), el('ul', { className: 'shop' }, ...rows));
 }
+function mailbag() {
+  const items = [note('先跟着箭头到起点，进入三米内才开始计时。沿途靠近各站自动交接。暂停时计时也暂停，成绩只保存在本设备。')];
+  if (relay.running) items.push(el('button',{textContent:'结束本次接力', onclick:()=>{relay.stop(); jobs();}}));
+  routes.forEach(([name,story,ids,letter],i)=>{
+    const best=relay.best(i), available=(i>=2)===!!S.done;
+    const row=el('div',{className:'relay-card'},el('b',{textContent:name+'  /  '+(best?best.toFixed(2)+' 秒':i<2?'近岸':'远海')}),note(story),note(ids.map(relay.place).join(' → ')));
+    if(best)row.append(note('✉ '+letter));
+    if(available)row.append(el('button',{textContent:relay.running?'重开这条路线':'接下委托',onclick:()=>{
+      relay.begin(i);$('sheet').close();$('pause').close();toast('前往起点 · '+relay.aim().at.name);
+    }}));
+    else row.append(note(i>=2?'进入远海后可接取':'第一章限定'));
+    items.push(row);
+  });
+  items.push(el('button',{textContent:'返回任务',onclick:jobs}));
+  sheet('邮差接力',...items);
+}
 function jobs() { // 任务板
-  const s = S.far, q = level(s.xp); sheet('任务', el('p', { textContent: `${title(q.lv)}，${q.lv} 级${q.full ? '' : `，还差 ${q.need - q.left} 经验升级`}。每升一级，伤害多 5%，力气上限多 5；每五级体力多一格。` }), el('ul', { className: 'board' }, ...s.jobs.map((j) => { const [, n, x, p] = JOBS[j.id], li = el('li', {}, el('b', { textContent: jobText(j) }), el('span', { textContent: `${Math.min(j.n, n)}/${n}　办完得 ${p} 颗珍珠、${x} 经验` })); li.style.setProperty('--k', Math.min(1, j.n / n)); return li; })), note(`办完当场给奖励，马上换新的一件。每办完五件，多给 30 颗珍珠。已经办完 ${s.jobsDone} 件。`), note(S.done ? '珍珠可以找狐狸阿金磨爪子，它在灯塔岛码头边。' : '珍珠先攒着，点亮灯塔以后，会来一位磨爪子的铁匠。'));
+  const s = S.far, q = level(s.xp); sheet('任务', el('button',{textContent:relay.running?'接力中 · 查看或结束':'邮差接力 · 四封回信',onclick:mailbag}), el('p', { textContent: `${title(q.lv)}，${q.lv} 级${q.full ? '' : `，还差 ${q.need - q.left} 经验升级`}。每升一级，伤害多 5%，力气上限多 5；每五级体力多一格。` }), el('ul', { className: 'board' }, ...s.jobs.map((j) => { const [, n, x, p] = JOBS[j.id], li = el('li', {}, el('b', { textContent: jobText(j) }), el('span', { textContent: `${Math.min(j.n, n)}/${n}　办完得 ${p} 颗珍珠、${x} 经验` })); li.style.setProperty('--k', Math.min(1, j.n / n)); return li; })), note(`办完当场给奖励，马上换新的一件。每办完五件，多给 30 颗珍珠。已经办完 ${s.jobsDone} 件。`), note(S.done ? '珍珠可以找狐狸阿金磨爪子，它在灯塔岛码头边。' : '珍珠先攒着，点亮灯塔以后，会来一位磨爪子的铁匠。'));
 }
 let page = 'folk', entry = null; PIC.book = {};
 function plate(p, id) { if (PIC.book[p + id]) return PIC.book[p + id]; let src = null; if (p === 'form') src = portrait(id); else if (p === 'folk') src = PIC.face[id] ?? (adv.items ? visage(id) : null); else if (p !== 'place') src = adv.picture(p, id); else if (world.far.ready) { wide ??= world.map(1200, 172); const i = id === 'sky' ? { x: 110, z: -126, r: 24 } : L.at[id] ?? ISLES.find((q) => q.id === id), c = document.createElement('canvas'), m = (v) => ((v + 172) / 344) * 1200, w = (i.r + 5) * 2 * (1200 / 344); c.width = c.height = 200; c.getContext('2d').drawImage(wide, m(i.x) - w / 2, m(i.z) - w / 2, w, w, 0, 0, 200, 200); src = c.toDataURL(); } if (src) PIC.book[p + id] = src; return src; }
@@ -210,7 +229,7 @@ if ('serviceWorker' in navigator && !local && location.hostname !== 'localhost')
 $('titleApp').hidden = local || matchMedia('(display-mode: standalone), (display-mode: fullscreen)').matches; $('titleApp').onclick = () => {
   const kids = [note('装好以后像普通游戏一样从图标打开，断网也能玩。存档跟着各自的版本走，用护照可以搬。')];
   if (setup) kids.push(el('button', { className: 'big', textContent: touch ? '装到手机桌面' : '装成应用', onclick: () => { setup.prompt(); setup = null; $('sheet').close(); } }));
-  if (/Windows/.test(navigator.userAgent)) kids.push(el('a', { className: 'big', href: 'download/PunpunLighthouse.exe', download: '胖胖点灯.exe', textContent: '下载 Windows 版' }), note('一个文件，不用安装，双击就玩。它没有买签名证书，Windows 可能拦一下，点“更多信息”再点“仍要运行”。'));
+  if (/Windows/.test(navigator.userAgent)) kids.push(el('a', { className: 'big', href: 'download/PunpunLighthouse.exe', download: '胖胖历险记.exe', textContent: '下载 Windows 版' }), note('一个文件，不用安装，双击就玩。它没有买签名证书，Windows 可能拦一下，点“更多信息”再点“仍要运行”。'));
   if (!setup && touch) kids.push(note(/iPhone|iPad/.test(navigator.userAgent) ? '点浏览器的分享按钮（方框里一个向上的箭头），选“添加到主屏幕”。以后从桌面图标打开，就没有上面那条地址栏了。' : '点浏览器右上角的菜单，选“添加到主屏幕”或“安装应用”。')); else if (!setup) kids.push(note('也可以在 Chrome 或 Edge 的地址栏右边点安装图标，装成应用。')); sheet('装到自己设备上', ...kids);
 };
 let base = null; const picture = (src) => Object.assign(new Image(), { src });
@@ -316,6 +335,7 @@ function record(force) { const n = S.path.length / 5; if (S.done || (!force && S
 
 let lastSafe = 0, stepAt = 0;
 function play(dt) {
+  relay.tick(dt,P,!!S.done);
   const input = read(); if (!S.done) S.time += dt; record();
   adv.play(dt, input); if (mode !== 'play') return; const spot = usable(); if (input.use) spot ? spot.go() : call(); if (mode !== 'play') return;
   if (touch) { const b = $('pad').querySelector('[data-key=use]'), s = spot ? '用' : '喵'; if (b.textContent !== s) b.textContent = s; }
